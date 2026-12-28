@@ -14,9 +14,13 @@
 <body>
 <form id="login" hidden>
   <h1>Přehled</h1>
-  <label for="heslo">Heslo</label>
+  <p id="login-popis" class="sub" hidden></p>
+  <label for="heslo" id="heslo-popis">Heslo</label>
   <input id="heslo" type="password" autocomplete="current-password" required>
+  <label for="heslo2" id="heslo2-popis" hidden>PIN ještě jednou</label>
+  <input id="heslo2" type="password" autocomplete="off" hidden>
   <button class="btn primary" id="otevrit">Otevřít</button>
+  <button type="button" class="btn" id="jinak" hidden></button>
   <p id="login-msg" role="status"></p>
 </form>
 <div id="app" hidden>

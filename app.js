@@ -23,10 +23,11 @@ let pristup=null,sha=null;
 const toB64=b=>{let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)};
 const fromB64=s=>Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0));
 class Konflikt extends Error{}
+class Neplatny extends Error{}
 async function nacti(){
   if(LOCAL){const r=await fetch('/api/data',{cache:'no-store'});if(!r.ok)throw Error('Data se nepodařilo načíst');sha=r.headers.get('X-Verze');return r.json()}
   const r=await fetch(`https://api.github.com/repos/${pristup.repo}/contents/zdravi.json?t=${Date.now()}`,{cache:'no-store',headers:{Authorization:`Bearer ${pristup.token}`,Accept:'application/vnd.github+json'}});
-  if(r.status===401)throw Error('Přístupový klíč vypršel nebo byl zrušen');if(!r.ok)throw Error(`GitHub odpověděl chybou ${r.status}`);
+  if(r.status===401)throw new Neplatny('Přístupový klíč vypršel nebo byl zrušen');if(!r.ok)throw Error(`GitHub odpověděl chybou ${r.status}`);
   const j=await r.json();sha=j.sha;return JSON.parse(new TextDecoder().decode(fromB64(j.content)))}
 async function odesli(doc){
   const text=JSON.stringify(doc,null,1);let r;
@@ -203,10 +204,27 @@ let sirka=innerWidth,rs;addEventListener('resize',()=>{if(innerWidth===sirka)ret
 $('konec-ukazky').addEventListener('click',vypniUkazku);
 
 // ---------- přihlášení ----------
-async function spust(){doc=await nacti();$('login').hidden=true;$('app').hidden=false;$('odhlasit').hidden=LOCAL;kresli()}
-async function odemkni(heslo){const r=await fetch('klic.json',{cache:'no-store'});if(!r.ok)throw Error('Přístup zatím není nastavený');const k=await r.json();
-  const z=await crypto.subtle.importKey('raw',new TextEncoder().encode(heslo),'PBKDF2',false,['deriveKey']);const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:fromB64(k.s),iterations:k.i,hash:'SHA-256'},z,{name:'AES-GCM',length:256},false,['decrypt']);
-  let t;try{t=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(k.v)},key,fromB64(k.d))}catch{throw Error('Heslo nesedí, zkus to znovu')}return JSON.parse(new TextDecoder().decode(t))}
-$('login').addEventListener('submit',async e=>{e.preventDefault();$('otevrit').disabled=true;$('login-msg').textContent='Otevírám…';try{pristup=await odemkni($('heslo').value.trim());await spust();ls.set('p',JSON.stringify(pristup));$('heslo').value='';$('login-msg').textContent=''}catch(x){$('login-msg').textContent=x.message+'.'}$('otevrit').disabled=false});
+// Dlouhé heslo odemkne klic.json z webu. PIN odemkne kopii uloženou jen v tomhle zařízení, má 5 pokusů.
+const PIN='prehled.pin',PIN_MIN=6,POKUSU=5;let rezim='heslo';
+const trvale={get:()=>{try{return JSON.parse(localStorage.getItem(PIN))}catch{return null}},set:v=>localStorage.setItem(PIN,JSON.stringify(v)),del:()=>{try{localStorage.removeItem(PIN)}catch{}}};
+async function odvod(heslo,s,i,ucel){const z=await crypto.subtle.importKey('raw',new TextEncoder().encode(heslo),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:s,iterations:i,hash:'SHA-256'},z,{name:'AES-GCM',length:256},false,[ucel])}
+async function rozsifruj(k,heslo){const key=await odvod(heslo,fromB64(k.s),k.i,'decrypt');try{return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(k.v)},key,fromB64(k.d))))}catch{return null}}
+async function odemkni(heslo){const r=await fetch('klic.json',{cache:'no-store'});if(!r.ok)throw Error('Přístup zatím není nastavený');const o=await rozsifruj(await r.json(),heslo);if(!o)throw Error('Heslo nesedí, zkus to znovu');return o}
+async function ulozPin(pin,data){const s=crypto.getRandomValues(new Uint8Array(16)),v=crypto.getRandomValues(new Uint8Array(12)),i=1000000;const d=await crypto.subtle.encrypt({name:'AES-GCM',iv:v},await odvod(pin,s,i,'encrypt'),new TextEncoder().encode(JSON.stringify(data)));trvale.set({s:toB64(s),v:toB64(v),i,d:toB64(new Uint8Array(d)),pokusy:0})}
+async function odemkniPinem(pin){const k=trvale.get();if(!k)throw Error('PIN tu není nastavený');k.pokusy++;trvale.set(k);const o=await rozsifruj(k,pin);if(o){k.pokusy=0;trvale.set(k);return o}
+  const zb=POKUSU-k.pokusy;if(zb>0)throw Error(`PIN nesedí, zbývá pokusů: ${zb}`);trvale.del();ukazLogin('heslo');throw Error('PIN jsem po pěti chybách smazal, zadej dlouhé heslo')}
+function ukazLogin(r,zprava=''){rezim=r;const novy=r==='novy',h=$('heslo');$('app').hidden=true;$('login').hidden=false;
+  $('heslo-popis').textContent=r==='heslo'?'Dlouhé heslo':novy?`Nový PIN, aspoň ${PIN_MIN} znaků`:'PIN';$('login-popis').hidden=!novy;$('login-popis').textContent='Příště se na tomhle zařízení přihlásíš jen PINem.';
+  $('heslo2').hidden=$('heslo2-popis').hidden=!novy;$('heslo2').required=novy;h.autocomplete=r==='heslo'?'current-password':'off';h.value=$('heslo2').value='';
+  $('otevrit').textContent=novy?'Uložit PIN':'Otevřít';$('jinak').hidden=r==='heslo';$('jinak').textContent=novy?'Teď ne':'Zapomněl jsem PIN';$('login-msg').textContent=zprava;h.focus()}
+function ukazAplikaci(){$('login').hidden=true;$('app').hidden=false;$('odhlasit').hidden=LOCAL;kresli()}
+$('login').addEventListener('submit',async e=>{e.preventDefault();const h=$('heslo').value.trim(),msg=t=>{$('login-msg').textContent=t};$('otevrit').disabled=true;msg('Chvilku…');
+  try{if(rezim==='novy'){if(h.length<PIN_MIN)throw Error(`PIN musí mít aspoň ${PIN_MIN} znaků`);if(h!==$('heslo2').value.trim())throw Error('PINy se neshodují');await ulozPin(h,pristup);ukazAplikaci()}
+    else{const pinem=rezim==='pin';pristup=pinem?await odemkniPinem(h):await odemkni(h);doc=await nacti();ls.set('p',JSON.stringify(pristup));if(pinem)ukazAplikaci();else ukazLogin('novy')}}
+  catch(x){if(x instanceof Neplatny){trvale.del();ukazLogin('heslo')}else $('heslo').value='';msg(x.message+'.')}
+  $('otevrit').disabled=false});
+$('jinak').addEventListener('click',()=>{if(rezim==='novy')ukazAplikaci();else{trvale.del();ukazLogin('heslo')}});
 $('odhlasit').addEventListener('click',async()=>{if(fronta.length)await uloz();if(fronta.length&&!confirm('Poslední změny se neuložily. Opravdu zamknout?'))return;ls.del('p');fronta=[];location.reload()});
-(async()=>{try{if(LOCAL)return await spust();const p=ls.get('p');if(p){pristup=JSON.parse(p);return await spust()}}catch(e){if(LOCAL){document.body.textContent=e.message;return}ls.del('p');$('login-msg').textContent=e.message+'.'}$('login').hidden=false;$('heslo').focus()})();
+(async()=>{let zprava='';try{if(LOCAL){doc=await nacti();return ukazAplikaci()}const p=ls.get('p');if(p){pristup=JSON.parse(p);doc=await nacti();return ukazAplikaci()}}
+  catch(e){if(LOCAL){document.body.textContent=e.message;return}ls.del('p');if(e instanceof Neplatny)trvale.del();zprava=e.message+'.'}
+  ukazLogin(trvale.get()?'pin':'heslo',zprava)})();
