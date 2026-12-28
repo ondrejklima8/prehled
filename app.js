@@ -75,19 +75,19 @@ function graf(host,{body,serie,typ,ymin,ymax,pasmo,cil,dilky,jedn='',des=1}){
   let lo=ymin??Math.min(...vs,...ref),hi=ymax??Math.max(...vs,...ref);if(ymin==null){const p=(hi-lo||1)*.15;lo-=p;hi+=p}else if(ymax==null)hi+=(hi-lo||1)*.08;
   const y=v=>T+ih-(v-lo)/(hi-lo)*ih,bw=iw/n,x=i=>L+bw*(i+.5);
   const s=sv('svg',{viewBox:`0 0 ${W} ${H}`,height:H,role:'img','aria-label':serie.map(z=>z.nazev).join(', ')});
-  if(pasmo)s.append(sv('rect',{x:L,y:y(pasmo[1]),width:iw,height:Math.max(1,y(pasmo[0])-y(pasmo[1])),fill:'#17130f',opacity:.08}));
-  for(const t of dilky||kroky_osy(lo,hi))s.append(sv('line',{x1:L,x2:L+iw,y1:y(t),y2:y(t),stroke:'#17130f26'}),sv('text',{x:L-7,y:y(t)+4,'text-anchor':'end'},cz(t,2)));
+  if(pasmo)s.append(sv('rect',{x:L,y:y(pasmo[1]),width:iw,height:Math.max(1,y(pasmo[0])-y(pasmo[1])),fill:'var(--ink)',opacity:.08}));
+  for(const t of dilky||kroky_osy(lo,hi))s.append(sv('line',{x1:L,x2:L+iw,y1:y(t),y2:y(t),stroke:'var(--ink)','stroke-opacity':.18}),sv('text',{x:L-7,y:y(t)+4,'text-anchor':'end'},cz(t,2)));
   const krok=Math.max(1,Math.ceil(n/Math.max(2,Math.floor(iw/58))));
   for(let i=n-1;i>=0;i-=krok)s.append(sv('text',{x:x(i),y:H-6,'text-anchor':'middle'},body[i].osa));
   if(typ==='sloupce'){const w=Math.max(1,Math.min(24,bw-2));body.forEach((b,i)=>{const v=b.v[0];if(v==null)return;const h=y(lo)-y(v),r=Math.min(4,w/2,Math.max(0,h));
       if(h<=.5){s.append(sv('rect',{x:x(i)-w/2,y:y(lo)-2,width:w,height:2,fill:serie[0].barva}));return}
       s.append(sv('path',{d:`M${x(i)-w/2} ${y(lo)}v${-(h-r)}q0 ${-r} ${r} ${-r}h${w-2*r}q${r} 0 ${r} ${r}v${h-r}z`,fill:serie[0].barva}))})}
-  if(cil){s.append(sv('line',{x1:L,x2:L+iw,y1:y(cil.v),y2:y(cil.v),stroke:'#17130f','stroke-width':1.5,'stroke-dasharray':'6 4'}),sv('text',{x:L+iw,y:y(cil.v)-6,'text-anchor':'end',style:'fill:#17130f;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round'},cil.popis))}
+  if(cil){s.append(sv('line',{x1:L,x2:L+iw,y1:y(cil.v),y2:y(cil.v),stroke:'var(--ink)','stroke-width':1.5,'stroke-dasharray':'6 4'}),sv('text',{x:L+iw,y:y(cil.v)-6,'text-anchor':'end',style:'fill:var(--ink);paint-order:stroke;stroke:var(--pole);stroke-width:5px;stroke-linejoin:round'},cil.popis))}
   if(typ==='cary'){const konce=[];serie.forEach((z,k)=>{const pts=body.map((b,i)=>b.v[k]==null?null:[x(i),y(b.v[k]),b.v[k]]).filter(Boolean);if(!pts.length)return;
       s.append(sv('path',{d:'M'+pts.map(p=>p[0]+' '+p[1]).join('L'),fill:'none',stroke:z.barva,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));
-      (n<=14||pts.length<=10?pts:[pts.at(-1)]).forEach(p=>s.append(sv('circle',{cx:p[0],cy:p[1],r:4,fill:z.barva,stroke:'#fff','stroke-width':2})));konce.push(pts.at(-1))});
+      (n<=14||pts.length<=10?pts:[pts.at(-1)]).forEach(p=>s.append(sv('circle',{cx:p[0],cy:p[1],r:4,fill:z.barva,stroke:'var(--pole)','stroke-width':2})));konce.push(pts.at(-1))});
     const ys=konce.map(p=>p[1]).sort((a,b)=>a-b);if(ys.every((v,i)=>!i||v-ys[i-1]>=13))konce.forEach(p=>s.append(sv('text',{class:'v',x:Math.min(p[0]+8,W-26),y:p[1]+4},cz(p[2],des))))}
-  const vlas=sv('line',{y1:T,y2:T+ih,stroke:'#17130f',opacity:0});s.append(vlas);
+  const vlas=sv('line',{y1:T,y2:T+ih,stroke:'var(--ink)',opacity:0});s.append(vlas);
   const hit=sv('rect',{x:L,y:0,width:iw,height:H,fill:'transparent'});s.append(hit);
   const plne=body.map((b,i)=>b.v.some(v=>v!=null)?i:-1).filter(i=>i>=0);
   hit.addEventListener('pointermove',ev=>{const r=s.getBoundingClientRect(),px=(ev.clientX-r.left)*W/r.width;const i=plne.reduce((a,b)=>Math.abs(x(b)-px)<Math.abs(x(a)-px)?b:a);
@@ -97,7 +97,10 @@ function graf(host,{body,serie,typ,ymin,ymax,pasmo,cil,dilky,jedn='',des=1}){
   host.replaceChildren(s)}
 
 // ---------- společné kousky ----------
-const INK='#17130f',BARVY=['#c2410c','#1d5fbf','#1f7a3d'];
+const BARVY=['var(--g1)','var(--g2)','var(--g3)'];
+const kresba=(d,w,vb='0 0 48 48',tah=1.7,cls)=>{const[,,a,b]=vb.split(' ').map(Number);return sv('svg',{'aria-hidden':'true',class:'kresba'+(cls?' '+cls:''),width:w,height:Math.round(w*b/a),viewBox:vb,'stroke-width':tah},sv('path',{d}))};
+const ikona=(n,w=32,tah=1.7)=>kresba(KRESBY.ikony[n],w,undefined,tah);
+const kytka=(u,w,tah)=>kresba(KRESBY.kytky[u],w,'0 0 48 64',tah);
 const W=()=>doc.web||{};
 const web=(klic,hodnota)=>zmen({typ:'web',klic,hodnota});
 const cas=h=>{const m=Math.round(h*60);return `${Math.floor(m/60)} h ${m%60} min`};
@@ -106,7 +109,7 @@ const hodnoty=(dny,p)=>dny.map(d=>V(d)[p]).filter(v=>v!=null);
 const posledni=(n,konec=dnes())=>Array.from({length:n},(_,i)=>plus(konec,i-n+1));
 const denSlovy=d=>d===dnes()?'dnes':d===plus(dnes(),-1)?'včera':kratce(d);
 const btn=(text,onclick,cls='plny')=>el('button',{type:'button',class:cls,onclick},text);
-const velikost=t=>t.length<=18?'h1 obri':t.length<=30?'h1 velky':'h1';
+const velikost=t=>t.length<=18?'h1 obri':'h1 velky';
 const nadpis=(t,cls)=>el('h1',{class:cls||velikost(t),tabindex:-1},t);
 const zpet=(text='Zpět')=>btn(text,()=>history.back(),'odkaz');
 function garminPotiz(){const g=doc.garmin;if(!g||ukazka)return null;const stari=g.stazeno?(Date.now()-new Date(g.stazeno))/864e5:0;if(!g.chyba&&stari<2)return null;if(g.chyba&&stari<1.2&&!/klíč/i.test(g.chyba))return null;
@@ -127,7 +130,7 @@ function zapisDen(d){den=d;krok=0;jdi('zapis')}
 function dalKrok(n){krok=n;kresli();scrollTo(0,0)}
 function strZapis(){const kdy=den===dnes()?'Dnes':datum(den),hlava=vpravo=>el('div',{class:'lista'},btn('Zpět',()=>krok?dalKrok(krok-1):history.back(),'odkaz'),el('b',{},vpravo));
   if(krok<4){const[pole,,otazka,volby]=OTAZKY[krok],v=D()[pole],ted=v==null?null:nejbliz(volby,v);
-    return el('div',{class:'zapis'},el('div',{class:'okraj'},hlava(`${kdy}, ${krok+1} ze 4`),nadpis(otazka,'h1')),el('div',{class:'pruhy'},volby.map(x=>el('button',{type:'button','aria-pressed':String(x===ted),onclick:()=>{if(x===ted)uprav(pole,null);else{uprav(pole,x[1],false);dalKrok(krok+1)}}},el('span',{},x[0]),x===ted&&el('small',{},'vybráno')))),
+    return el('div',{class:'zapis'},el('div',{class:'okraj'},hlava(`${kdy}, ${krok+1} ze 4`),nadpis(otazka,'h1')),el('div',{class:'pruhy'},volby.map((x,i)=>el('button',{type:'button','aria-pressed':String(x===ted),onclick:()=>{if(x===ted)uprav(pole,null);else{uprav(pole,x[1],false);dalKrok(krok+1)}}},kytka(i,66,1.05),el('span',{},x[0]),x===ted&&el('small',{},'vybráno')))),
       btn('Přeskočit',()=>dalKrok(krok+1),'odkaz preskoc'))}
   const d=D(),dopl=doc.doplnky.map(x=>x.nazev),min=Object.keys(doc.dny).filter(x=>x<den&&doc.dny[x].doplnky).sort().at(-1);
   const jine=el('input',{class:'txt',placeholder:'Jiné jídlo nebo pití','aria-label':'Přidat jiné jídlo nebo pití',maxlength:60,enterkeyhint:'done',onkeydown:e=>{if(e.key==='Enter'){const t=e.target.value.trim();if(!t)return;zmen({typ:'potravina',nazev:t});uprav('jidlo',[...new Set([...(D().jidlo||[]),t])])}}});
@@ -153,14 +156,19 @@ function vecNaDnes(){const t=dnes(),v=plus(t,-1),kl=hodnoty([...posledni(3)],'sp
   const st=hodnoty(posledni(14,plus(v,-1)),'stres_telo');if(st.length>=7&&V(v).stres_telo>=mean(st)+10)return{klic:'stres',nadpis:'Vypni na 20 minut',proc:`Hodinky včera naměřily stres ${V(v).stres_telo}, obvykle máš ${cz(mean(st),0)}.`};
   if(V(v).kroky<4000)return{klic:'chuze',nadpis:'Projdi se 20 minut',proc:`Včera jsi měl jen ${cz(V(v).kroky,0)} kroků. Stačí pomalu.`};
   return{klic:'nic',nadpis:'Dnes nic nemusíš',proc:'V datech teď nic nevyčnívá.'}}
-function strDnes(){den=dnes();const x=vecNaDnes(),p=W().plan,odp=p&&p.den===den&&p.klic===x.klic?p.odp:null,potiz=garminPotiz(),s=souhrnDne(den),gd=[den,plus(den,-1)].find(d=>G(d).spanek!=null),g=gd&&G(gd);
+const kvete=d=>{const v=[D(d).energie,D(d).nalada].filter(x=>x!=null);return v.length?Math.max(0,Math.min(4,Math.round((9-mean(v))/2))):null};
+const SLOVY=['výborně','dobře','ujde to','hůř','špatně'],ODSTIN=['salvej','salvej','horcice','ruzova','ruzova'];
+function pruhDnu(){return el('button',{type:'button',class:'tyden','aria-label':'Posledních 7 dní, otevřít podrobná data',onclick:()=>{cast='tyden';jdi('data')}},posledni(7).map(d=>{const u=kvete(d),ma=Object.keys(D(d)).length>0,dn=d===dnes();
+  return el('span',{class:'den'+(dn?' ted':''),title:`${datum(d)}: ${u!=null?SLOVY[u]:ma?'zapsáno':'bez zápisu'}`},el('i',{class:u!=null?ODSTIN[u]:ma?'piskova':dn?'ceka':'prazdny'},u!=null?kytka(u,26,2.2):ma?ikona('fajfka',26,2.4):null),dt(d).toLocaleDateString('cs-CZ',{weekday:'short'}).replace(/^./,c=>c.toUpperCase())+' '+dt(d).getDate())}))}
+const OBRAZ={spanek:'modra',kyslik:'ruzova',alkohol:'horcice',stres:'salvej',chuze:'oranzova',nic:'salvej'};
+function strDnes(){den=dnes();const x=vecNaDnes(),p=W().plan,odp=p&&p.den===den&&p.klic===x.klic?p.odp:null,potiz=garminPotiz(),s=souhrnDne(den);
   const odpovez=o=>{web('plan',{den,klic:x.klic,odp:o});if(o==='ne'&&x.vyres)web('kyslik_vyreseno',den);kresli()};
-  return el('div',{class:'okraj sloupec'},nadpis(x.nadpis),el('p',{class:'velke'},x.proc),x.navic&&el('p',{},el('b',{},x.navic)),
+  return el('div',{class:'okraj sloupec dnes'},pruhDnu(),nadpis(x.nadpis),el('div',{class:'obraz '+OBRAZ[x.klic]},kresba(KRESBY.velke[x.klic],244,'0 0 300 170',1.5)),el('p',{},x.proc),x.navic&&el('p',{},el('b',{},x.navic)),
     x.klic!=='nic'&&(odp?el('div',{class:'radek'},el('b',{},odp==='ano'?'Platí.':'Dobře, dnes to nechám být.'),btn('Změnit',()=>{web('plan',null);kresli()},'odkaz')):el('div',{class:'dvojice'},btn(x.ano||'Platí',()=>odpovez('ano'),'obrys'),btn(x.ne||'Dnes ne',()=>odpovez('ne'),'odkaz'))),
     el('div',{class:'dole'},s&&el('p',{class:'zapsano'},el('b',{},'Dnešek máš zapsaný. '),s),
-      potiz?el('p',{class:'drobne'},el('b',{},potiz)):g&&el('p',{class:'drobne'},`Hodinky samy poslaly: spánek ${gd===den?'':'včera '}${cas(g.spanek)}${g.tep_klid?`, klidový tep ${g.tep_klid}`:''}.`),
-      el('a',{class:'plny vysoky chat',href:/^https:\/\/claude\.ai\//.test(W().chat||'')?W().chat:'https://claude.ai/',target:'_blank',rel:'noopener noreferrer'},el('span',{},s?'Doplnit v chatu':'Jak ti dnes bylo?'),el('small',{},'řekni to Claudovi')),
-      btn(s?'Upravit ťukáním':'Nejde chat? Zapiš to ťukáním',()=>zapisDen(dnes()),'odkaz')))}
+      potiz&&el('p',{class:'drobne'},el('b',{},potiz)),
+      el('a',{class:'plny vysoky chat',href:/^https:\/\/claude\.ai\//.test(W().chat||'')?W().chat:'https://claude.ai/',target:'_blank',rel:'noopener noreferrer'},ikona('bublina',36),el('span',{},s?'Doplnit v chatu':'Jak ti dnes bylo?')),
+      btn(s?'Upravit ťukáním':'Nejde chat? Zapiš to ťukáním',()=>zapisDen(dnes()),'odkaz stred')))}
 
 // ---------- SOUVISLOSTI ----------
 const VYSLEDKY=[['energie',v=>v<=4,'býváš častěji unavený','dní s únavou','únava'],['nalada',v=>v<=4,'míváš častěji horší náladu','dní s horší náladou','horší nálada'],['bolest_hlavy',v=>v>0,'tě častěji bolí hlava','dní s bolestí hlavy','bolest hlavy'],['nafouklost',v=>v>=3,'míváš častěji nafouklé břicho','dní s nafouklým břichem','nafouklé břicho']];
@@ -177,15 +185,17 @@ function najdiSouvislosti(){const t=dt(dnes()),konec=plus(dnes(),-(t.getDay()||7
   for(const[pole,spatne,veta,popis,jev]of VYSLEDKY){const s=dny.filter(d=>D(d)[pole]!=null);if(s.length<DNI_MIN)continue;dost=true;
     for(const e of ok){const A=s.filter(d=>e.f(d)===true),B=s.filter(d=>e.f(d)===false);if(A.length<SKUPINA||B.length<SKUPINA)continue;
       const a=A.filter(d=>spatne(D(d)[pole])).length,b=B.filter(d=>spatne(D(d)[pole])).length,p=fisher(a,A.length,b,B.length);
-      if(p<.05&&a/A.length-b/B.length>=.2)o.push({klic:`${e.k}|${pole}`,nadpis:e.jidlo?`${e.ano.replace(/ v jídle$/,'')} a ${jev} u tebe chodí spolu`:`${e.veta} ${veta}`,popis,p,a,na:A.length,b,nb:B.length,ano:e.ano,ne:e.ne})}}
+      if(p<.05&&a/A.length-b/B.length>=.2)o.push({klic:`${e.k}|${pole}`,nadpis:e.jidlo?`${e.ano.replace(/ v jídle$/,'')} a ${jev} u tebe chodí spolu`:`${e.veta} ${veta}`,popis,p,a,na:A.length,b,nb:B.length,ano:e.ano,ne:e.ne,znak:e.jidlo?['talir','kvet']:znak(e.k)})}}
   return{dost,seznam:o.sort((x,y)=>x.p-y.p)}}
-function pomer(popis,n,z){return el('div',{class:'pomer',role:'img','aria-label':`${popis}: ${n} z ${z} dnů`},el('div',{class:'radek'},el('span',{},popis),el('span',{class:'nz'},el('b',{},String(n)),` z ${z} dnů`)),el('div',{class:'pruh'},el('i',{style:`width:${n/z*100}%`})))}
+const znak=k=>k==='spanek'?['mesic','slunce']:k==='stres_telo'?['klubko','kvet']:['talir','kvet'];
+function pomer(popis,n,z,ik,pruhem){return el('div',{class:'pomer',role:'img','aria-label':`${popis}: ${n} z ${z} dnů`},el('div',{class:'radek'},ikona(ik,34),el('span',{class:'roste'},popis),el('b',{class:'nz'},`${n} z ${z}`)),
+  !pruhem?el('div',{class:'kolecka'},Array.from({length:z},(_,i)=>kresba(i<n?KRESBY.plne[i%8]:KRESBY.krouzky[i%10],31,'0 0 24 24',i<n?1.25:1.05))):el('div',{class:'pruh'},el('i',{style:`width:${n/z*100}%`})))}
 function strSouvislosti(){const{dost,seznam}=najdiSouvislosti(),naz=W().souvislosti||{},s=seznam.find(x=>naz[x.klic]!=='ne'),data=btn('Podrobná data a grafy',()=>jdi('data'),'odkaz');
-  if(!s){const zapsano=!!souhrnDne(dnes());return el('div',{class:'okraj sloupec'},nadpis(dost?'Nic se zatím neopakuje':'Zatím tě neznám dost dobře','h1 velky'),el('p',{class:'velke'},dost?'Zápisů už je dost, ale žádná souvislost v nich není jasná. Nebudu si nic domýšlet.':`Na první souvislost potřebuju aspoň ${DNI_MIN} zapsaných dnů. Do té doby si nebudu nic domýšlet.`),
+  if(!s){const zapsano=!!souhrnDne(dnes());return el('div',{class:'okraj sloupec'},nadpis(dost?'Nic se zatím neopakuje':'Zatím tě neznám dost dobře','h1 velky'),el('p',{class:'velke'},dost?'Zápisů už je dost, ale žádná souvislost v nich není jasná. Nebudu si nic domýšlet.':`Na první souvislost potřebuju aspoň ${DNI_MIN} zapsaných dnů. Do té doby si nebudu nic domýšlet.`),el('div',{class:'uprostred'},kytka(0,130,1)),
     el('div',{class:'dole'},zapsano?el('p',{class:'zapsano'},el('b',{},'Dnešek máš zapsaný. '),'Dnes už nic dalšího nemusíš.'):btn('Zapsat dnešek',()=>zapisDen(dnes()),'plny vysoky'),data))}
-  const n=naz[s.klic],rekni=v=>{web('souvislosti',{...naz,[s.klic]:v});kresli()};
-  return el('div',{class:'okraj sloupec'},nadpis(s.nadpis,'h1'),pomer(s.ano,s.a,s.na),pomer(s.ne,s.b,s.nb),
-    el('p',{},el('b',{},`Jistota ${s.p<.01?'střední':'nízká'}. `),`Pruh ukazuje podíl ${s.popis}, celkem ${s.na+s.nb} dnů. Porovnávám víc věcí najednou, takže to může být i náhoda. Není to důkaz příčiny.`),
+  const moc=Math.max(s.na,s.nb)>50,n=naz[s.klic],rekni=v=>{web('souvislosti',{...naz,[s.klic]:v});kresli()};
+  return el('div',{class:'okraj sloupec'},nadpis(s.nadpis,'h1'),pomer(s.ano,s.a,s.na,s.znak[0],moc),pomer(s.ne,s.b,s.nb,s.znak[1],moc),
+    el('p',{},el('b',{},`Jistota ${s.p<.01?'střední':'nízká'}. `),`Plná část ukazuje podíl ${s.popis}, celkem ${s.na+s.nb} dnů. Porovnávám víc věcí najednou, takže to může být i náhoda. Není to důkaz příčiny.`),
     el('div',{class:'dole'},n==='ano'?el('p',{class:'zapsano'},el('b',{},'Sedí ti to. '),'Budu to sledovat dál.'):el('div',{class:'dvojice'},btn('Sedí mi to',()=>rekni('ano'),'plny'),btn('Nesedí',()=>rekni('ne'),'obrys')),data))}
 
 // ---------- ZDRAVÍ ----------
@@ -196,15 +206,15 @@ function radyKrve(){const m=new Map();[...doc.krev].sort((a,b)=>a.datum<b.datum?
 const mesicu=d=>Math.round((dt(dnes())-dt(d))/2629800000);
 const mimoNormu=()=>radyKrve().filter(r=>stavK(r.at(-1))!=='ok').sort((a,b)=>a.at(-1).datum<b.at(-1).datum?1:-1);
 const minule=r=>r.length>1?`minule ${cz(r.at(-2).hodnota,2)}, `:'';
-function radKrve(r){const k=r.at(-1),m=mesicu(k.datum);return el('div',{class:'rad'},el('div',{},el('b',{},`${k.parametr} ${cz(k.hodnota,2)} ${k.jednotka}`),el('div',{class:'drobne'},`${minule(r)}${k.mez?'cíl':'norma'} ${mez(k)}`),el('div',{class:'drobne'},`${datum(k.datum)}${m>=12?', novější měření chybí':''}`)),el('span',{class:'stav'+(stavK(k)==='ok'?'':' mimo')},stavText(k)))}
+function radKrve(r){const k=r.at(-1),m=mesicu(k.datum);return el('div',{class:'rad'},el('div',{},el('b',{},`${k.parametr} ${cz(k.hodnota,2)} ${k.jednotka}`),el('div',{class:'drobne'},`${minule(r)}${k.mez?'cíl':'norma'} ${mez(k)}`),el('div',{class:'drobne'},`${datum(k.datum)}${m>=12?', novější měření chybí':''}`)),el('span',{class:'stav'},stavK(k)!=='ok'&&sv('svg',{'aria-hidden':'true',class:'kresba krouzek',viewBox:'0 0 128 42',preserveAspectRatio:'none','stroke-width':2},sv('path',{d:KRESBY.krouzek,'vector-effect':'non-scaling-stroke'})),stavText(k)))}
 function potizeZa(dny){const z=[['Bolest hlavy','bolest_hlavy',v=>v>0],['Nafouklé břicho','nafouklost',v=>v>=3],['Únava','energie',v=>v<=4],['Horší nálada','nalada',v=>v<=4]];
   return z.map(([n,p,f])=>{const s=dny.map(d=>D(d)[p]).filter(v=>v!=null);return[n,s.filter(f).length,s.length]}).filter(x=>x[2])}
 function strZdravi(){const m=mimoNormu(),n=m.length,p=potizeZa(posledni(30));
   const t=!doc.krev.length?'Krev tu zatím není':!n?'Krev máš v normě':n===1?'Jedna hodnota je mimo normu':n<5?`${n} hodnoty jsou mimo normu`:`${n} hodnot je mimo normu`;
-  return el('div',{class:'okraj sloupec'},nadpis(t,'h1 stredni'),
+  return el('div',{class:'okraj sloupec'},el('div',{class:'radek'},nadpis(t,'h1 stredni'),ikona('srdce',80,1.2)),
     el('section',{},n>0&&el('p',{class:'popis'},'Poslední měření každé hodnoty. Prober je s lékařem.'),m.map(radKrve),btn(doc.krev.length?'Všechny hodnoty':'Přidat výsledek',()=>jdi('krev'),'odkaz')),
     el('section',{},el('p',{class:'popis'},el('b',{},'Potíže za 30 dní')),p.length?p.map(([a,b,c])=>el('div',{class:'rad'},el('b',{},a),el('span',{},`${b} z ${c} zapsaných dnů`))):el('p',{},'Zatím bez zápisů. Doplní se samy, až budeš zapisovat, jak ti je.')),
-    el('div',{class:'dole'},btn('Přehled pro lékaře',()=>jdi('lekar'),'plny vysoky')))}
+    el('div',{class:'dole'},btn([ikona('list',34),el('span',{},'Přehled pro lékaře')],()=>jdi('lekar'),'plny vysoky')))}
 function strKrev(){const r=radyKrve(),sk=[...new Set(r.map(x=>x[0].skupina))];
   return el('div',{class:'okraj sloupec'},zpet(),nadpis('Všechny hodnoty','h1 stredni'),
     sk.map(s=>el('section',{},el('p',{class:'popis'},el('b',{},s)),r.filter(x=>x[0].skupina===s).map(x=>el('details',{class:'hodnota'},el('summary',{},radKrve(x)),[...x].reverse().map(k=>el('div',{class:'radek drobne'},el('span',{},`${datum(k.datum)}: ${cz(k.hodnota,2)} ${k.jednotka}, ${k.lab}`),btn('Smazat',()=>{if(confirm(`Smazat ${k.parametr} z ${datum(k.datum)}?`)){zmen({typ:'krev-smaz',zaznam:k},0);kresli()}},'odkaz'))))))),formKrev())}
@@ -231,12 +241,13 @@ function strLekar(){const dny=posledni(30),p=potizeZa(dny),sG=dny.filter(d=>Obje
 let cast='tyden',rozsah=30;
 function strData(){const casti=[['tyden','7 dní',castTyden],['grafy','Grafy',castGrafy],['zaznamy','Záznamy',castZaznamy]],o=casti.find(c=>c[0]===cast)[2](),[uzel,po]=Array.isArray(o)?o:[o];
   return[el('div',{class:'sloupec bezmezer'},el('div',{class:'okraj'},zpet(),nadpis('Podrobná data','h1 stredni'),el('div',{class:'prepinac',role:'group','aria-label':'Co ukázat'},casti.map(([k,t])=>el('button',{type:'button','aria-pressed':String(cast===k),onclick:()=>{cast=k;kresli()}},t)))),uzel),po]}
+const ZNAKY={spanek:['mesic','ruzovasv'],kroky:['bota','oranzova'],tep_klid:['tep','kremova'],hrv:['srdce','ruzova'],stres_telo:['klubko','horcice'],kyslik:['plice','kremova'],vo2max:['bota','salvej'],energie:['slunce','horcice'],nalada:['kvet','salvej'],bolest_hlavy:['hlava','ruzovasv'],nafouklost:['bricho','oranzova'],voda:['sklenice','kremova'],vaha:['vaha','kremova']};
 function castTyden(){const dny=posledni(7);const rad=([pole,n,f,od,doo])=>{const v=dny.map(d=>V(d)[pole]??null),i=v.findLastIndex(x=>x!=null);if(i<0)return null;const mx=doo??Math.max(...v)*1.05;
-    return el('div',{class:'rad'},el('div',{},el('b',{},n),el('div',{class:'drobne'},`${denSlovy(dny[i])} ${f(v[i])}`)),el('div',{class:'sloupky',role:'img','aria-label':dny.map((d,k)=>`${kratce(d)} ${v[k]==null?'nic':f(v[k])}`).join(', ')},v.map(x=>el('i',{style:`height:${x==null?0:Math.max(3,Math.round((x-od)/((mx-od)||1)*34))}px`}))))};
+    return el('div',{class:'rad'},el('span',{class:'kruh '+ZNAKY[pole][1]},ikona(ZNAKY[pole][0],32)),el('div',{class:'roste'},el('b',{},n),el('div',{class:'drobne'},`${denSlovy(dny[i])} ${f(v[i])}`)),el('div',{class:'sloupky',role:'img','aria-label':dny.map((d,k)=>`${kratce(d)} ${v[k]==null?'nic':f(v[k])}`).join(', ')},v.map(x=>el('i',{style:`height:${x==null?0:Math.max(3,Math.round((x-od)/((mx-od)||1)*34))}px`}))))};
   const q=p=>{const o=OTAZKY.find(x=>x[0]===p);return v=>slovne(o,v)},A=[['spanek','Spánek',cas,0],['kroky','Kroky',v=>cz(v,0),0],['tep_klid','Klidový tep',v=>cz(v,0),0],['hrv','HRV',v=>cz(v,0)+' ms',0],['stres_telo','Stres z hodinek',v=>cz(v,0)+' ze 100',0,100],['kyslik','Kyslík ve spánku',v=>cz(v,0)+' %, sloupce od 80 %',80,100],['vo2max','VO2max',v=>cz(v),0]].map(rad).filter(Boolean),
     B=[['energie','Energie',q('energie'),0,10],['nalada','Nálada',q('nalada'),0,10],['bolest_hlavy','Hlava',q('bolest_hlavy'),0,5],['nafouklost','Břicho',q('nafouklost'),0,5],['voda','Voda',v=>`${v} sklenic`,0],['vaha','Váha',v=>cz(v)+' kg',0]].map(rad).filter(Boolean);
-  return el('div',{class:'zdroje'},el('section',{class:'tmavy'},el('h2',{},'Z hodinek'),el('p',{class:'drobne'},'Chodí samo, nic nevyplňuješ.'),A.length?A:el('p',{},'Za posledních 7 dní nic nepřišlo.')),
-    el('section',{class:'bily'},el('h2',{},'Zapsal jsi ty'),B.length?[el('p',{class:'drobne'},'Mezera znamená den bez zápisu.'),B]:[el('p',{},'Za posledních 7 dní tu není žádný zápis.'),btn('Zapsat dnešek',()=>zapisDen(dnes()),'plny')]))}
+  return el('div',{class:'zdroje'},el('section',{},el('h2',{},'Z hodinek'),el('p',{class:'drobne'},'Chodí samo, nic nevyplňuješ.'),A.length?A:el('p',{},'Za posledních 7 dní nic nepřišlo.')),
+    el('section',{},el('h2',{},'Zapsal jsi ty'),B.length?[el('p',{class:'drobne'},'Mezera znamená den bez zápisu.'),B]:[el('p',{},'Za posledních 7 dní tu není žádný zápis.'),btn('Zapsat dnešek',()=>zapisDen(dnes()),'plny')]))}
 function rada(){const kl=dnySDaty(),konec=dnes();let od=rozsah?plus(konec,-(rozsah-1)):(kl[0]||konec);const o=[];for(let d=od;d<=konec;d=plus(d,1))o.push(d);return o}
 function body(dny,pole){const po7=dny.length>100;if(!po7)return dny.map(d=>({osa:kratce(d),popis:datum(d),v:pole.map(p=>V(d)[p]??null)}));
   const o=[];for(let i=dny.length;i>0;i-=7){const t=dny.slice(Math.max(0,i-7),i);o.unshift({osa:kratce(t[0]),popis:`${kratce(t[0])} – ${datum(t.at(-1))}, průměr`,v:pole.map(p=>mean(hodnoty(t,p)))})}return o}
@@ -259,7 +270,7 @@ function castZaznamy(){const kl=dnySDaty().reverse(),i=el('input',{type:'date',c
 // ---------- NASTAVENÍ ----------
 function strNastaveni(){const zaloha=()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(doc,null,1)],{type:'application/json'})),download:`zdravi-${dnes()}.json`});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
   return el('div',{class:'okraj sloupec'},zpet(),nadpis('Nastavení','h1 stredni'),el('p',{},garminPotiz()||(maGarmin()?`Hodinky poslaly data naposledy ${new Date(doc.garmin.stazeno).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'})}.`:'Hodinky zatím nic neposlaly.')),
-    !ukazka&&btn('Stáhnout zálohu',zaloha,'obrys'),!ukazka&&btn('Ukázat s ukázkovými daty',()=>{zapniUkazku()},'obrys'),!LOCAL&&btn('Zamknout',zamkni,'obrys'))}
+    !ukazka&&btn([ikona('stahnout'),'Stáhnout zálohu'],zaloha,'obrys sikonou'),!ukazka&&btn([ikona('ukazka'),'Ukázat s ukázkovými daty'],()=>{zapniUkazku()},'obrys sikonou'),!LOCAL&&btn([ikona('zamek'),'Zamknout'],zamkni,'obrys sikonou'))}
 
 // ---------- ukázka ----------
 function zapniUkazku(){moje=doc;doc=structuredClone(doc);ukazka=true;let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;doc.dny={};doc.krev=[['Vitamin B6',18,'nmol/l',20,125],['Hemoglobin',148,'g/l',135,175]].map(([parametr,hodnota,jednotka,min,max])=>({datum:plus(dnes(),-40),lab:'Ukázka',skupina:'Ukázka',parametr,hodnota,jednotka,min,max}));doc.web={chat:W().chat};const gd={};doc.garmin={dny:gd,stazeno:new Date().toISOString()};
@@ -273,15 +284,18 @@ function vypniUkazku(){doc=moje;moje=null;ukazka=false;tab='dnes';kresli();scrol
 // ---------- vykreslení ----------
 const TABY=[['dnes','Dnes'],['souvislosti','Souvislosti'],['zdravi','Zdraví']];
 const STRANKY={dnes:strDnes,souvislosti:strSouvislosti,zdravi:strZdravi,zapis:strZapis,krev:strKrev,lekar:strLekar,data:strData,nastaveni:strNastaveni};
-const PLOCHA={dnes:'#ff7a4d',nastaveni:'#ff7a4d',zapis:'#ffd84a',souvislosti:'#9ccbff',data:'#9ccbff',zdravi:'#b9e769',krev:'#b9e769',lekar:'#b9e769'};
+const PLOCHA={dnes:'#f3eddf',nastaveni:'#f3eddf',zapis:'#f3eddf',souvislosti:'#e6c9c1',data:'#b9c4cc',zdravi:'#bfc7a3',krev:'#bfc7a3',lekar:'#bfc7a3'};
+const IKONA_TABU={dnes:'oko',souvislosti:'smycky',zdravi:'srdce'},noc=matchMedia('(prefers-color-scheme:dark)');
+function obarvi(b){document.documentElement.style.setProperty('--barva',b);document.querySelector('meta[name=theme-color]').content=noc.matches?'#171412':b}
+noc.addEventListener('change',()=>obarvi(doc?PLOCHA[tab]:PLOCHA.dnes));
 function jdi(t){tab=t;history.pushState({tab:t},'');kresli();scrollTo(0,0);document.querySelector('#main h1')?.focus({preventScroll:true})}
 addEventListener('popstate',e=>{if(!doc)return;tab=STRANKY[e.state?.tab]?e.state.tab:'dnes';if(tab!=='zapis')den=dnes();kresli();scrollTo(0,0)});
-function kresli(){skryjTip();$('banner').hidden=!ukazka;const hlavni=TABY.some(t=>t[0]===tab);document.documentElement.style.setProperty('--plocha',PLOCHA[tab]);document.querySelector('meta[name=theme-color]').content=PLOCHA[tab];
+function kresli(){skryjTip();$('banner').hidden=!ukazka;const hlavni=TABY.some(t=>t[0]===tab);obarvi(PLOCHA[tab]);
   $('horni').hidden=$('tabs').hidden=!hlavni;$('kde').textContent=tab==='dnes'?dt(dnes()).toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase()):tab==='zdravi'?'Zdraví':'Souvislost týdne';
-  $('tabs').replaceChildren(...TABY.map(([k,t])=>el('button',{type:'button','aria-current':tab===k?'page':null,onclick:()=>{if(tab!==k)jdi(k)}},t)));
+  $('tabs').replaceChildren(...TABY.map(([k,t])=>el('button',{type:'button','aria-current':tab===k?'page':null,onclick:()=>{if(tab!==k)jdi(k)}},ikona(IKONA_TABU[k],32,tab===k?2.6:1.5),el('span',{},t))));
   const o=STRANKY[tab](),[uzel,po]=Array.isArray(o)?o:[o];$('main').replaceChildren(uzel);po?.()}
 let sirka=innerWidth,rs;addEventListener('resize',()=>{if(innerWidth===sirka)return;sirka=innerWidth;clearTimeout(rs);rs=setTimeout(()=>{if(doc&&tab==='data')kresli()},150)});
-$('konec-ukazky').addEventListener('click',vypniUkazku);$('nastaveni').addEventListener('click',()=>jdi('nastaveni'));
+$('konec-ukazky').addEventListener('click',vypniUkazku);$('nastaveni').append(ikona('nastaveni',28,1.8));$('nastaveni').addEventListener('click',()=>jdi('nastaveni'));
 
 // ---------- přihlášení ----------
 // Dlouhé heslo odemkne klic.json z webu. PIN odemkne kopii uloženou jen v tomhle zařízení, má 5 pokusů.
@@ -293,7 +307,7 @@ async function odemkni(heslo){const r=await fetch('klic.json',{cache:'no-store'}
 async function ulozPin(pin,data){const s=crypto.getRandomValues(new Uint8Array(16)),v=crypto.getRandomValues(new Uint8Array(12)),i=1000000;const d=await crypto.subtle.encrypt({name:'AES-GCM',iv:v},await odvod(pin,s,i,'encrypt'),new TextEncoder().encode(JSON.stringify(data)));trvale.set({s:toB64(s),v:toB64(v),i,d:toB64(new Uint8Array(d)),pokusy:0})}
 async function odemkniPinem(pin){const k=trvale.get();if(!k)throw Error('PIN tu není nastavený');k.pokusy++;trvale.set(k);const o=await rozsifruj(k,pin);if(o){k.pokusy=0;trvale.set(k);return o}
   const zb=POKUSU-k.pokusy;if(zb>0)throw Error(`PIN nesedí, zbývá pokusů: ${zb}`);trvale.del();ukazLogin('heslo');throw Error('PIN jsem po pěti chybách smazal, zadej dlouhé heslo')}
-function ukazLogin(r,zprava=''){rezim=r;const novy=r==='novy',h=$('heslo');$('app').hidden=true;$('login').hidden=false;document.documentElement.style.setProperty('--plocha','#ffd84a');
+function ukazLogin(r,zprava=''){rezim=r;const novy=r==='novy',h=$('heslo');$('app').hidden=true;$('login').hidden=false;obarvi(PLOCHA.dnes);
   $('heslo-popis').textContent=r==='heslo'?'Dlouhé heslo':novy?`Nový PIN, aspoň ${PIN_MIN} znaků`:'PIN';$('login-popis').hidden=!novy;$('login-popis').textContent='Příště se na tomhle zařízení přihlásíš jen PINem.';
   $('heslo2').hidden=$('heslo2-popis').hidden=!novy;$('heslo2').required=novy;h.autocomplete=r==='heslo'?'current-password':'off';h.value=$('heslo2').value='';
   $('otevrit').textContent=novy?'Uložit PIN':'Otevřít';$('jinak').hidden=r==='heslo';$('jinak').textContent=novy?'Teď ne':'Zapomněl jsem PIN';$('login-msg').textContent=zprava;h.focus()}
