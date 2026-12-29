@@ -226,7 +226,7 @@ const surovina=p=>malym(p.nazev)+(p.g?` ${cz(p.g)} g`:p.ml?` ${cz(p.ml)} ml`:p.k
 const CHODY=[[5,'Snídaně',()=>zKucharky('snidane',A().snidane)],[11,'Oběd',()=>zKucharky('obed',A().tipy?.obed)],[16,'Večeře',()=>zKucharky('vecere',A().tipy?.vecere)]];
 let dalsiTip=0;
 // návrh neopakuje, co už dnes bylo: hlavní surovina (maso, ryby, vejce) váží nejvíc, pak příloha, nejmíň včerejšek. Při shodě se střídají po dnech
-const SUROVINA=/rýž|brambor|batát|pohank|vloč|těstovin|nudl/gi,skupinyJidla=t=>SKUPINY.filter(x=>['maso','ryby','vejce'].includes(x[0])&&x[1].test(t)).map(x=>x[0]),prilohy=t=>(t.match(SUROVINA)||[]).map(x=>x.toLowerCase());
+const SUROVINA=/rýž(?!\S* (?:mlék|nudl|vloč))|brambor|batát|pohank|vloč|těstovin|nudl|chléb|polent/gi,skupinyJidla=t=>SKUPINY.filter(x=>['maso','ryby','vejce'].includes(x[0])&&x[1].test(t.replace(/\S+ vývar/gi,''))).map(x=>x[0]),prilohy=t=>(t.match(SUROVINA)||[]).map(x=>x.toLowerCase());
 function seradTipy(s){const text=d=>jidlaDne(d).flatMap(x=>[x.nazev,...x.polozky.map(p=>p.nazev)]).join(' | '),dn=text(dnes()),vc=text(plus(dnes(),-1)),bylo=(t,x)=>skupinyJidla(x).filter(k=>skupinyJidla(t).includes(k)).length,
   body=x=>{const t=`${x.nazev} ${x.suroviny?x.suroviny.map(p=>p.nazev).join(' | '):x.detail||''}`;return 10*bylo(t,dn)+3*prilohy(t).some(p=>prilohy(dn).includes(p))+2*bylo(t,vc)+(vc.includes(x.nazev)?2:0)},o=Math.floor(dt(dnes())/864e5)%s.length;
   return[...s.slice(o),...s.slice(0,o)].map(x=>[body(x),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])}
@@ -278,7 +278,8 @@ const komb=(n,k)=>lf(n)-lf(k)-lf(n-k);
 function fisher(a,n1,b,n2){const k=a+b,n=n1+n2;let p=0;for(let i=a;i<=Math.min(k,n1);i++)if(k-i<=n2)p+=Math.exp(komb(n1,i)+komb(n2,k-i)-komb(n,k));return Math.min(1,p)}
 // true jedl, false nejedl (sám to potvrdil), null nevíme. Chybějící zápis ani fotka neznamená, že nejedl
 const vJidle=(d,f)=>(D(d).jidlo||[]).some(f)||jidlaDne(d).some(x=>x.polozky.some(p=>f(p.nazev)));
-function jedl(d,n){const m=n.toLowerCase();return vJidle(d,x=>x.toLowerCase().includes(m))?true:(D(d).jidlo_ne||[]).includes(n)?false:null}
+// „bez cibule“ není cibule a medvědí česnek není česnek
+function jedl(d,n){const m=n.toLowerCase();return vJidle(d,x=>x.toLowerCase().replace(/bez .*|medvědí česnek/,'').includes(m))?true:(D(d).jidlo_ne||[]).includes(n)?false:null}
 function pil(d){if(vJidle(d,x=>ALKOHOL.test(x)))return true;const a=doc.potraviny.filter(x=>ALKOHOL.test(x)),ne=D(d).jidlo_ne||[];return a.length&&a.every(x=>ne.includes(x))?false:null}
 function okolnosti(dny){const st=hodnoty(dny,'stres_telo'),hr=st.length>=DNI_MIN?mean(st)+5:null;return[
   {k:'spanek',veta:'Po krátké noci',ano:'Po noci pod 6,5 hodiny',ne:'Po delší noci',f:d=>V(d).spanek==null?null:V(d).spanek<6.5},
@@ -377,7 +378,7 @@ const nejHodina=d=>{const h=hodinyKysliku(d);return h.length?Math.min(...h):null
 function obvykle(pole,den,f){if(castDne(den,pole))return`Stav ${den===dnes()?'':datum(den)+' '}v ${new Date(doc.garmin.stazeno).toLocaleTimeString('cs-CZ',{hour:'numeric',minute:'2-digit'})}, den ještě neskončil. Srovnám ho, až bude celý.`;const pred=hodnoty(posledni(30,plus(den,-1)),pole);if(pred.length<5)return'Na srovnání je zatím málo dní.';
   const m=median(pred),mez=Math.max(ODCHYLKA[pole],1.5*median(pred.map(x=>Math.abs(x-m)))),r=V(den)[pole]-m;return Math.abs(r)<=mez?'Jako obvykle.':`${(/spanek|kroky/.test(pole)?['Víc','Míň']:['Vyšší','Nižší'])[r>0?0:1]} než obvykle, bývá kolem ${f(m)}.`}
 function vetaKyslik(dny){const m=dny.filter(d=>hodinyKysliku(d).length),n=nizkeNoci(m);return n?`Pod 90 % klesl ${n<5?'ve':'v'} ${n} z ${m.length} nocí.${n>1?' Zápěstí se u kyslíku často plete.':''}`:'V žádné noci neklesl pod 90 %.'}
-const SKUPINY=[['zelenina',/paprik|rajč|mrk|okurk|špenát|cuket|fazolk|salát|zelenin|pastinák|dýn/i],['ovoce',/borův|jahod|malin|pomeran|kiwi|banán|citron|ovoc|jabl/i],['maso',/kuř|kure|hověz|vepř|krůt|maso|šunk|steak|burger|játra/i],['ryby',/ryb|losos|sardin|tuňák|tresk|pstruh/i],['vejce',/vejc|vajíč|omelet/i],['mléčné výrobky',/sýr|parmaz|tvaroh|jogurt|mlék|cottage|whey/i],['ořechy',/ořech|mandl|makad/i],['přílohy',/rýž|brambor|batát|pohank|vloč|těstovin|nudl|chléb|kaš|hranol/i]];
+const SKUPINY=[['zelenina',/paprik|rajč|mrk|okurk|špenát|cuket|fazolk|salát|zelenin|pastinák|dýn/i],['ovoce',/borův|jahod|malin|pomeran|kiwi|banán|citron|ovoc|jabl/i],['maso',/kuř|kure|hověz|vepř|krůt|maso|šunk|steak|burger|játra/i],['ryby',/ryb|losos|sardin|tuňák|tresk|pstruh|makrel|krevet/i],['vejce',/vejc|vajíč|omelet/i],['mléčné výrobky',/sýr|parmaz|tvaroh|jogurt|mlék|cottage|whey/i],['ořechy',/ořech|mandl|makad/i],['přílohy',/rýž|brambor|batát|pohank|vloč|těstovin|nudl|chléb|kaš|hranol|polent/i]];
 function jidlaTydne(){const dny=posledni(7).filter(d=>jidlaDne(d).length).reverse(),vse=dny.flatMap(jidlaDne);if(!vse.length)return null;
   const t=vse.flatMap(x=>x.polozky.map(p=>p.nazev)).join(' | '),ma=SKUPINY.filter(x=>x[1].test(t)).map(x=>x[0]),neni=SKUPINY.filter(x=>!x[1].test(t)).map(x=>x[0]);
   return el('section',{},el('h2',{},'Jídlo z fotek'),el('p',{class:'drobne'},'Čísla jsou odhad. Co jsi nevyfotil, tu chybí.'),el('p',{class:'veta'},`Bylo tam: ${ma.join(', ')||'zatím nepoznám'}.`),vse.length>=10&&neni.length>0&&el('p',{class:'veta'},`Na fotkách nebyly: ${neni.join(', ')}. Jestli je jíš jindy, je to v pořádku.`),
