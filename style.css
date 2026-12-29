@@ -23,7 +23,7 @@ svg{display:block;overflow:visible}.kresba{fill:none;stroke:currentColor;stroke-
 .okraj{padding:4px 22px 16px}.sloupec{display:flex;flex-direction:column;gap:16px}.dole{margin-top:auto;padding-top:8px;display:flex;flex-direction:column;gap:4px}
 .dnes{gap:11px;padding-bottom:2px}.roste{flex:1;min-width:0}.uprostred{flex:1;display:grid;place-items:center}
 .h1,#login h1{font-family:Nadpis,Impact,sans-serif;font-weight:400;letter-spacing:.01em;text-wrap:balance}
-.h1{font-size:calc(var(--s)*.147);line-height:1;overflow-wrap:break-word}.h1.velky{font-size:calc(var(--s)*.168);line-height:.96}.h1.obri{font-size:calc(var(--s)*.27);line-height:.88;margin-top:6px}.h1.stredni{font-size:calc(var(--s)*.136);line-height:1.02}
+.h1{font-size:calc(var(--s)*.1);line-height:1.04;overflow-wrap:break-word}.h1.velky{font-size:calc(var(--s)*.112);line-height:1}.h1.obri{font-size:calc(var(--s)*.145);line-height:1;margin-top:4px}.h1.stredni{font-size:calc(var(--s)*.092);line-height:1.06}
 h2{font-size:24px;line-height:1.15;font-weight:700}.drobne{font-size:15px}.velke{font-size:18px}
 .salvej{background:#bfc7a3}.horcice{background:#e3b44a}.ruzova{background:#de9c93}.ruzovasv{background:#e6c9c1}.modra{background:#a9bdd0}.oranzova{background:#e08d58}.kremova{background:#f3eddf}.piskova{background:#d8ccb2}
 .salvej,.horcice,.ruzova,.ruzovasv,.modra,.oranzova,.kremova,.piskova{color:#1b1815}
@@ -35,7 +35,7 @@ h2{font-size:24px;line-height:1.15;font-weight:700}.drobne{font-size:15px}.velke
 .odkaz{min-height:46px;border:0;background:none;padding:0;font-weight:600;font-size:16px;text-decoration:underline;text-underline-offset:4px;text-align:left;align-self:flex-start}.odkaz.stred{align-self:center;font-size:15px}
 .dvojice{display:flex;gap:12px;align-items:center}.dvojice>*{flex:1}.dvojice>.odkaz{flex:0 1 auto;padding:0 8px;align-self:center}.dnes .dvojice>.obrys{flex:0 1 auto;min-height:48px}
 .radek{display:flex;align-items:center;justify-content:space-between;gap:12px}.zapsano{border-top:var(--cara);padding-top:12px;margin-bottom:8px}
-.rad{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:var(--cara);width:100%}.popis{margin-bottom:8px}
+.rad{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:var(--cara);width:100%}.popis{margin-bottom:8px}.vysvetleni{padding:0 0 12px}
 .stav{position:relative;font-weight:700;font-size:15px;white-space:nowrap;padding:8px 13px}.krouzek{position:absolute;inset:0;width:100%;height:100%;stroke:var(--chyba)}
 .nz{font-size:25px;line-height:1;white-space:nowrap}.pomer .radek{gap:10px}.kolecka{display:grid;grid-template-columns:repeat(10,1fr);gap:6px 4px;margin-top:8px}.kolecka svg{width:100%;height:auto;max-width:34px}.pruh{height:22px;border:var(--cara);border-radius:11px;overflow:hidden;margin-top:8px}.pruh i{display:block;height:100%;background:var(--ink)}
 .zapis{display:flex;flex-direction:column}.zapis .okraj{padding-bottom:12px;min-height:calc(var(--s)*.46)}.lista{position:sticky;top:0;z-index:3;background:var(--plocha);display:flex;align-items:center;justify-content:space-between;padding-top:8px}
@@ -58,6 +58,6 @@ details:not(.hodnota)[open]{display:flex;flex-direction:column;gap:14px}details[
 .grafy svg{width:100%}svg text{fill:var(--ink);font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:0}svg text.v{font-weight:700;font-size:13px}
 .denrad{background:none;border-width:2px 0 0;text-align:left}
 #tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--plocha);--g1:#f08a5d;--g2:#8db8e8;--g3:#9cc98a;padding:8px 14px;border-radius:14px;font-size:14px;max-width:240px}
-#login{max-width:420px;margin:0 auto;padding:14vh 22px 24px;display:grid;gap:12px}#login h1{font-size:min(28vw,124px);line-height:.9;margin-bottom:10px}#login label{font-weight:700}#login input{min-height:56px;border:var(--cara);background:var(--pole);border-radius:18px;padding:10px 16px;font-size:18px;width:100%}#login .odkaz{justify-self:start}
+#login{max-width:420px;margin:0 auto;padding:14vh 22px 24px;display:grid;gap:12px}#login h1{font-size:min(19vw,83px);line-height:.95;margin-bottom:10px}#login label{font-weight:700}#login input{min-height:56px;border:var(--cara);background:var(--pole);border-radius:18px;padding:10px 16px;font-size:18px;width:100%}#login .odkaz{justify-self:start}
 @media print{@page{size:A4;margin:16mm}html,body{background:#fff}#horni,#tabs,#banner,#stav,.netisk{display:none!important}.jen-tisk{display:block}#app{max-width:none;min-height:0}.okraj{padding:0}.a4{padding:0;font-size:11.5pt}.a4 h2{font-size:12.5pt}}
 @media screen and (prefers-color-scheme:dark){#tip{--g1:#b5400f;--g2:#1d5a9e;--g3:#2c6e3f}}
