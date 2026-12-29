@@ -149,7 +149,7 @@ const hodinyKysliku=d=>[...String(G(d).kyslik_hodiny||'').matchAll(/(\d\d):00\s+
 const nizkeNoci=dny=>dny.filter(d=>hodinyKysliku(d).some(v=>v<90)).length;
 const ALKOHOL=/pivo|alkohol|rum|víno|vodka|gin/i;
 function vecNaDnes(){const t=dnes(),v=plus(t,-1),kl=hodnoty([...posledni(3)],'spanek'),noci=nizkeNoci(posledni(7)),res=W().kyslik_vyreseno;
-  if(noci>=2&&!(res&&res>plus(t,-14)))return{klic:'kyslik',nadpis:'Ukaž noční kyslík lékaři',proc:`Klesl ti pod 90 % ${noci<5?'ve':'v'} ${noci} z posledních 7 nocí. Hodinky se můžou plést, nech to ověřit.`,navic:'Dušnost nebo bolest na hrudi: volej 155.',ano:'Zavolám',ne:'Už je to vyřešené',vyres:true};
+  if(noci>=2&&!res)return{klic:'kyslik',nadpis:'Ukaž noční kyslík lékaři',proc:`Klesl ti pod 90 % ${noci<5?'ve':'v'} ${noci} z posledních 7 nocí. Hodinky se můžou plést, nech to ověřit.`,navic:'Dušnost nebo bolest na hrudi: volej 155.',ano:'Zavolám',ne:'Už je to vyřešené',vyres:true};
   if(V(t).spanek<6||(kl.length>=2&&mean(kl)<6.5))return{klic:'spanek',nadpis:'Do 22:30 v posteli',proc:V(t).spanek<6?`Dnes jsi spal jen ${cas(V(t).spanek)}.`:`Poslední noci spíš v průměru jen ${cas(mean(kl))}.`};
   if((D(v).jidlo||[]).some(x=>ALKOHOL.test(x)))return{klic:'alkohol',nadpis:'Dnes bez alkoholu',proc:'Včera sis ho dal. Dopřej tělu jednu klidnou noc.'};
   const st=hodnoty(posledni(14,plus(v,-1)),'stres_telo');if(st.length>=7&&V(v).stres_telo>=mean(st)+10)return{klic:'stres',nadpis:'Vypni na 20 minut',proc:`Hodinky včera naměřily stres ${V(v).stres_telo}, obvykle máš ${cz(mean(st),0)}.`};
@@ -308,7 +308,7 @@ const nejHodina=d=>{const h=hodinyKysliku(d);return h.length?Math.min(...h):null
 // porovnání s vlastními předchozími dny; pod 5 dní nic netvrdí
 function obvykle(pole,den,f){const pred=hodnoty(posledni(30,plus(den,-1)),pole);if(pred.length<5)return'Na srovnání je zatím málo dní.';
   const m=median(pred),mez=Math.max(ODCHYLKA[pole],1.5*median(pred.map(x=>Math.abs(x-m)))),r=V(den)[pole]-m;return Math.abs(r)<=mez?'Jako obvykle.':`${(/spanek|kroky/.test(pole)?['Víc','Míň']:['Vyšší','Nižší'])[r>0?0:1]} než obvykle, bývá kolem ${f(m)}.`}
-function vetaKyslik(dny){const m=dny.filter(d=>hodinyKysliku(d).length),n=nizkeNoci(m);return n?`Pod 90 % klesl ${n<5?'ve':'v'} ${n} z ${m.length} nocí.${n>1?' To ukaž lékaři.':''}`:'V žádné noci neklesl pod 90 %.'}
+function vetaKyslik(dny){const m=dny.filter(d=>hodinyKysliku(d).length),n=nizkeNoci(m);return n?`Pod 90 % klesl ${n<5?'ve':'v'} ${n} z ${m.length} nocí.${n>1?' Zápěstí se u kyslíku často plete.':''}`:'V žádné noci neklesl pod 90 %.'}
 function castTyden(){const dny=posledni(7),pis=d=>dt(d).toLocaleDateString('cs-CZ',{weekday:'short'}).replace(/^./,c=>c.toUpperCase());
   const rad=([pole,n,f,od,doo])=>{const kys=pole==='kyslik',v=dny.map(d=>V(d)[pole]??null),i=v.findLastIndex(x=>x!=null);if(i<0)return null;
     const sl=kys?dny.map((d,k)=>v[k]==null?null:nejHodina(d)??v[k]):v,mx=doo??Math.max(...sl)*1.05,popis=k=>v[k]==null?'nic':f(v[k])+(kys&&nejHodina(dny[k])!=null?`, nejnižší hodina ${nejHodina(dny[k])} %`:'');
