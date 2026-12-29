@@ -47,6 +47,7 @@ const dnySDaty=()=>[...new Set([...Object.keys(doc.dny),...Object.keys(doc.garmi
 const maGarmin=()=>!!doc.garmin?.stazeno;
 function proved(x,z){if(z.typ==='den'){const o=x.dny[z.den]||(x.dny[z.den]={});if(z.hodnota==null||z.hodnota===''||(Array.isArray(z.hodnota)&&!z.hodnota.length))delete o[z.pole];else o[z.pole]=z.hodnota;if(!Object.keys(o).length)delete x.dny[z.den]}
   else if(z.typ==='web'){const w=x.web||(x.web={});if(z.hodnota==null||z.hodnota==='')delete w[z.klic];else w[z.klic]=z.hodnota}
+  else if(z.typ==='jidelnicek'){const w=x.web||(x.web={}),p=w.jidelnicek||(w.jidelnicek={});for(const[d,o]of Object.entries(z.dny))p[d]={...p[d],...o};for(const d of Object.keys(p))if(d<plus(dnes(),-14))delete p[d]}
   else if(z.typ==='krev')x.krev.push(z.zaznam);
   else if(z.typ==='krev-smaz'){const s=JSON.stringify(z.zaznam);const i=x.krev.findIndex(k=>JSON.stringify(k)===s);if(i>=0)x.krev.splice(i,1)}
   else if(z.typ==='potravina'&&!x.potraviny.includes(z.nazev))x.potraviny.push(z.nazev)}
@@ -193,7 +194,7 @@ function rozhodni(){const t=dnes(),v=plus(t,-1),n=stavNoci(t),d=D(t),telo={unava
   else if(telo===0)veta=pocit==null?`Hodinky vypadají příznivě.${nevim}`:d.energie==null?'Hodinky vypadají příznivě a potíže nehlásíš.':d.energie>=6?'Hodinky i energie vypadají dobře.':'Hodinky vypadají příznivě, energie je tak napůl.';
   else veta=n?`Z hodinek dnes únavu nepoznám.${pocit==null?nevim:''}`:pocit==null?'Noc ani to, jak se cítíš, zatím neznám. Plán je předběžný.':`Potíže nehlásíš.${nevim}`;
   return{u,veta}}
-function radBrief(ik,barva,n,text,detail){return el('details',{class:'hodnota metrika brief'},el('summary',{},el('div',{class:'rad'},el('span',{class:'kruh '+barva},ikona(ik,32)),el('div',{class:'roste'},el('b',{},n),el('div',{},text)))),el('div',{class:'poDnech'},detail))}
+function radBrief(ik,barva,n,text,detail){return el('details',{class:'hodnota metrika brief','data-k':ik},el('summary',{},el('div',{class:'rad'},el('span',{class:'kruh '+barva},ikona(ik,32)),el('div',{class:'roste'},el('b',{},n),el('div',{},text)))),el('div',{class:'poDnech'},detail))}
 const velkym=t=>t[0].toUpperCase()+t.slice(1),pevne=t=>t.replace(/(\d) (?=\S)/g,'$1\u00a0');      // číslo se neodtrhne od jednotky
 const odst=(...t)=>el('p',{class:'drobne'},...t);
 function radSpanek(){const d=dnes(),n=stavNoci(d),g=V(d);
@@ -203,12 +204,12 @@ function radSpanek(){const d=dnes(),n=stavNoci(d),g=V(d);
 let pocasi=null;      // {t, dest} teď venku; když se nestáhne, nic se neukazuje
 async function nactiPocasi(){const m=A().misto;if(ukazka||pocasi||!m||A().trenink?.stav==='pauza')return;
   try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${+m.lat}&longitude=${+m.lon}&current=apparent_temperature,precipitation`,{referrerPolicy:'no-referrer'}),c=(await r.json()).current;if(!Number.isFinite(c.apparent_temperature))return;pocasi={t:c.apparent_temperature,dest:c.precipitation>.2};if(tab==='dnes')kresli()}catch{}}
-function radTrenink(){const t=A().trenink;if(!t)return null;const p=t.tyden?.[denVTydnu(dnes())],G0=G(),min=G0.sport&&V(dnes()).sport_min,c=A().cesta,st=c?.stupne?.find(x=>x.klic===c.ted),rad=(n,text,...d)=>radBrief('bota','oranzova',n,text,[...d.flat().filter(Boolean),st?odst(el('b',{},`Kde jsme: ${malym(st.nazev)}, krok ${c.stupne.indexOf(st)+1} z ${c.stupne.length}. `),st.cil):odst(t.proc)]);
+function radTrenink(){const t=A().trenink;if(!t)return null;const p=pohybDne(dnes()),G0=G(),min=G0.sport&&V(dnes()).sport_min,c=A().cesta,st=c?.stupne?.find(x=>x.klic===c.ted),rad=(n,text,...d)=>radBrief('bota','oranzova',n,text,[...d.flat().filter(Boolean),st?odst(el('b',{},`Kde jsme: ${malym(st.nazev)}, krok ${c.stupne.indexOf(st)+1} z ${c.stupne.length}. `),st.cil):odst(t.proc)]);
   if(min)return rad('Pohyb',`${G0.sport}, ${min} min. Hotovo.`);
   if(t.stav==='pauza'||!t.tyden)return rad('Pohyb',t.text||'Dnes bez tréninku.');
   if(!p)return rad('Pohyb: dnes volno','Odpočinek patří k plánu.');
   const{u,veta}=rozhodni(),duvod=vecNaDnes().klic==='nic'?'':veta,zima=p.uvnitr&&pocasi&&(pocasi.dest||pocasi.t<(p.od_teploty??5)),j=zima?p.uvnitr:p,delka=u?Math.max(10,Math.round(j.delka*.6/5)*5):j.delka;
-  if(u===2)return rad('Pohyb: dnes radši volno',duvod||'Odpočinek je dnes víc než trénink.',odst(`V plánu bylo: ${malym(p.text)}, ${p.delka} min. Nic ti neuteče.`));
+  if(u===2)return rad('Pohyb: dnes radši volno',duvod||'Odpočinek je dnes víc než trénink.',odst(`V plánu bylo: ${malym(p.text)}, ${p.delka} min. ${W().presun?.z===dnes()?`Přesunul jsem to na ${['neděli','pondělí','úterý','středu','čtvrtek','pátek','sobotu'][dt(W().presun.na).getDay()]}.`:'Nic ti neuteče.'}`));
   const venku=pocasi&&p.uvnitr&&`Venku je teď pocitově ${cz(pocasi.t,0)} °C${pocasi.dest?' a prší nebo sněží':''}. `;
   return rad(`Pohyb: ${malym(j.text)}`,[el('div',{},`${pevne(delka+' min')}, ${j.intenzita}.`),u>0&&el('div',{},`${duvod} Zkus to, jen když budeš mít chuť.`.trim())],
     odst(el('b',{},'Co: '),j.obsah.map(malym).join(', ')+'.',u?` Celé zkrať na ${delka} min.`:''),odst(el('b',{},'Proč: '),j.proc),
@@ -218,23 +219,90 @@ const jidlaDne=d=>doc.jidla?.[d]||[];
 const souctyJidel=j=>['kcal','bilkoviny'].map(p=>j.reduce((a,x)=>a+(x[p]||0),0));
 const seznamJidel=j=>j.map(x=>odst(el('b',{},`${x.cas} ${x.nazev}: `),x.polozky.map(p=>malym(p.nazev)).join(', ')+(x.reakce?`. Potom: ${x.reakce.replace(/^\d\d:\d\d: /,'')}`:'.')));
 // kuchařka je vlastní soubor v soukromém repozitáři, web ji jen čte; když není, zůstanou návrhy z plánu
-let recepty=[];
-async function nactiRecepty(){if(LOCAL||ukazka||recepty.length)return;
-  try{const r=await fetch(`https://api.github.com/repos/${pristup.repo}/contents/recepty.json`,{headers:{Authorization:`Bearer ${pristup.token}`,Accept:'application/vnd.github+json'}});if(!r.ok)return;const j=JSON.parse(new TextDecoder().decode(fromB64((await r.json()).content)));if(!Array.isArray(j))return;recepty=j.filter(x=>x?.nazev&&Array.isArray(x.suroviny));if(tab==='dnes')kresli()}catch{}}
+let recepty=[],stavReceptu='cekam';
+async function nactiRecepty(){if(ukazka||recepty.length)return;if(LOCAL){stavReceptu='nejsou';return}
+  try{const r=await fetch(`https://api.github.com/repos/${pristup.repo}/contents/recepty.json`,{headers:{Authorization:`Bearer ${pristup.token}`,Accept:'application/vnd.github+json'}});if(!r.ok)throw 0;const j=JSON.parse(new TextDecoder().decode(fromB64((await r.json()).content)));recepty=j.filter(x=>x?.nazev&&Array.isArray(x.suroviny));stavReceptu=recepty.length?'ok':'nejsou'}catch{stavReceptu='nejsou'}
+  if(['dnes','jidlo'].includes(tab))kresli()}
 const zKucharky=(ch,jinak)=>{const l=ukazka?[]:recepty.filter(x=>x.chod===ch);return l.length?l:jinak};
 const surovina=p=>malym(p.nazev)+(p.g?` ${cz(p.g)} g`:p.ml?` ${cz(p.ml)} ml`:p.ks?` ${cz(p.ks)} ks`:'');
 const CHODY=[[5,'Snídaně',()=>zKucharky('snidane',A().snidane)],[11,'Oběd',()=>zKucharky('obed',A().tipy?.obed)],[16,'Večeře',()=>zKucharky('vecere',A().tipy?.vecere)]];
-let dalsiTip=0;
 // návrh neopakuje, co už dnes bylo: hlavní surovina (maso, ryby, vejce) váží nejvíc, pak příloha, nejmíň včerejšek. Při shodě se střídají po dnech
 const SUROVINA=/rýž(?!\S* (?:mlék|nudl|vloč))|brambor|batát|pohank|vloč|těstovin|nudl|chléb|polent/gi,skupinyJidla=t=>SKUPINY.filter(x=>['maso','ryby','vejce'].includes(x[0])&&x[1].test(t.replace(/\S+ vývar/gi,''))).map(x=>x[0]),prilohy=t=>(t.match(SUROVINA)||[]).map(x=>x.toLowerCase());
 function seradTipy(s){const text=d=>jidlaDne(d).flatMap(x=>[x.nazev,...x.polozky.map(p=>p.nazev)]).join(' | '),dn=text(dnes()),vc=text(plus(dnes(),-1)),bylo=(t,x)=>skupinyJidla(x).filter(k=>skupinyJidla(t).includes(k)).length,
   body=x=>{const t=`${x.nazev} ${x.suroviny?x.suroviny.map(p=>p.nazev).join(' | '):x.detail||''}`;return 10*bylo(t,dn)+3*prilohy(t).some(p=>prilohy(dn).includes(p))+2*bylo(t,vc)+(vc.includes(x.nazev)?2:0)},o=Math.floor(dt(dnes())/864e5)%s.length;
   return[...s.slice(o),...s.slice(0,o)].map(x=>[body(x),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])}
-function radJidlo(){const h=new Date().getHours(),j=jidlaDne(dnes()),i=CHODY.findLastIndex(c=>h>=c[0]),[od,nazev,tipy]=CHODY[Math.max(i,0)],s=(i>=0&&h<21&&tipy())||[],snedeno=j.some(x=>x.cas>=pad(od)+':00');
-  const [k,b]=souctyJidel(j),zatim=j.length>0&&[odst(el('b',{},'Dnes z fotek '),`asi ${cz(k,0)} kcal a ${cz(b,0)} g bílkovin. Je to odhad a nevyfocené chybí.`),...seznamJidel(j)];
-  if(!s.length||snedeno)return zatim&&radBrief('talir','salvej','Jídlo',`Z fotek vím asi o ${cz(k,0)}\u00a0kcal.`,zatim);
-  const x=seradTipy(s)[dalsiTip%s.length];
-  return radBrief('talir','salvej',nazev,`Třeba ${malym(x.nazev)}.`,[x.detail&&odst(x.detail),x.suroviny&&odst(el('b',{},'Suroviny: '),pevne(x.suroviny.map(surovina).join(', '))+'.'),x.postup?.length>0&&el('ol',{class:'drobne postup'},x.postup.map(k=>el('li',{},k))),x.minut&&odst(`Zabere asi ${x.minut} min.`),x.kcal&&odst(`Odhad ${cz(x.kcal,0)} kcal${x.bilkoviny?`, ${cz(x.bilkoviny,0)} g bílkovin`:''}.`),s.length>1&&btn('Něco jiného',()=>{dalsiTip++;const o=[...document.querySelectorAll('.plan details')].map(e=>e.open);kresli();document.querySelectorAll('.plan details').forEach((e,n)=>{e.open=o[n]})},'odkaz'),...(zatim||[])].filter(Boolean))}
+const popisJidla=x=>[x.detail&&odst(x.detail),x.suroviny&&odst(el('b',{},'Suroviny: '),pevne(x.suroviny.map(surovina).join(', '))+'.'),x.postup?.length>0&&el('ol',{class:'drobne postup'},x.postup.map(k=>el('li',{},k))),x.minut&&odst(`Zabere asi ${x.minut} min.`),x.kcal&&odst(`Odhad ${cz(x.kcal,0)} kcal${x.bilkoviny?`, ${cz(x.bilkoviny,0)} g bílkovin`:''}.`)];
+// překreslí stránku a nechá otevřené, co bylo otevřené
+function prekresli(){const o=new Set([...document.querySelectorAll('details[data-k][open]')].map(e=>e.dataset.k));kresli();document.querySelectorAll('details[data-k]').forEach(e=>{e.open=o.has(e.dataset.k)})}
+
+// ---------- jídelníček na 7 dní: uložený ve web.jidelnicek {den:{chod:id receptu nebo vlastní text}}, aby se neměnil při každém otevření ----------
+const SLOTY=[['snidane','Snídaně',0,11],['obed','Oběd',11,16],['svacina','Svačina',14,18],['vecere','Večeře',16,21]],TYDEN=()=>Array.from({length:7},(_,i)=>plus(dnes(),i));
+const planuju=()=>ukazka||stavReceptu==='ok',idJidla=x=>x.id||x.nazev;
+const zdroj=ch=>zKucharky(ch,{snidane:A().snidane,obed:A().tipy?.obed,vecere:A().tipy?.vecere}[ch])||[];
+function planJidla(d,ch){const v=W().jidelnicek?.[d]?.[ch];return v?zdroj(ch).find(x=>idJidla(x)===v)||{nazev:v,vlastni:true}:null}
+const textJidla=x=>x?`${x.nazev} | ${(x.suroviny||[]).map(p=>p.nazev).join(' | ')||x.detail||''}`:'';
+const stejne=(a,b)=>skupinyJidla(a).filter(k=>skupinyJidla(b).includes(k)).length;
+const snezeno=d=>jidlaDne(d).flatMap(x=>[x.nazev,...x.polozky.map(p=>p.nazev)]).join(' | ');
+const hotovySlot=ch=>{const[,,od,doo]=SLOTY.find(x=>x[0]===ch),h=new Date().getHours();return h>=doo||ch!=='svacina'&&jidlaDne(dnes()).some(x=>+x.cas.slice(0,2)>=od&&+x.cas.slice(0,2)<(ch==='vecere'?24:doo))};
+// po čem mu za posledních 14 dní bylo zle (reakce u jídla), to se nenabízí; bere jen víceslovné názvy, ať neodepíše třeba rýži
+const nesedlo=()=>posledni(14).flatMap(jidlaDne).filter(x=>/nafouk|těžk|zle|blb|špatn|bol/i.test(x.reakce||'')).flatMap(x=>x.polozky.map(p=>p.nazev.toLowerCase().split(' ').slice(0,2))).filter(x=>x.length>1).map(x=>x.join(' '));
+const los=t=>{let h=7;for(const c of t)h=(h*31+c.charCodeAt(0))%9973;return h%40/10};      // stálé pořadí, jen trochu promíchané
+// nižší je lepší: neopakovat recept, hlavní surovinu dne ani včerejšek, játra nejvýš jednou týdně, radši rychlejší
+function skoreJidla(x,d,ch,plan){const t=textJidla(x),v=(e,c)=>plan[e]?.[c]===undefined?planJidla(e,c):zdroj(c).find(y=>idJidla(y)===plan[e][c]),den=SLOTY.filter(z=>z[0]!==ch).map(z=>textJidla(v(d,z[0]))).join(' | ')+(d===dnes()?snezeno(d):''),vc=SLOTY.map(z=>textJidla(v(plus(d,-1),z[0]))).join(' | ')+snezeno(plus(d,-1));let s=los(d+idJidla(x))+(x.minut||0)/20+10*stejne(t,den)+2*stejne(t,vc)+3*prilohy(t).some(p=>prilohy(den).includes(p));
+  for(let i=-10;i<=10;i++){const y=v(plus(d,i),ch);if(i&&y&&idJidla(y)===idJidla(x))s+=60-3*Math.abs(i);if(i&&Math.abs(i)<7&&/játra/i.test(t)&&SLOTY.some(z=>/játra/i.test(textJidla(v(plus(d,i),z[0])))))s+=30}
+  if(nesedlo().some(n=>t.toLowerCase().includes(n)))s+=50;
+  return s+(stejne(textJidla(v(plus(d,-1),ch)),t)?4:0)}
+const nejlepsi=(d,ch,plan,bez)=>zdroj(ch).filter(x=>!bez?.has(idJidla(x))).map(x=>[skoreJidla(x,d,ch,plan),x]).sort((a,b)=>a[0]-b[0])[0]?.[1];
+const zapisPlan=dny=>zmen({typ:'jidelnicek',dny});
+function pripravJidla(){if(!planuju())return;const novy={};
+  for(const d of TYDEN())for(const[ch]of SLOTY){if(W().jidelnicek?.[d]?.[ch]||d===dnes()&&hotovySlot(ch))continue;const x=nejlepsi(d,ch,novy);if(x)(novy[d]||(novy[d]={}))[ch]=idJidla(x)}
+  if(Object.keys(novy).length)zapisPlan(novy);upravJidla()}
+// podle dneška: prohodí zbylé dnešní jídlo s jiným dnem téhož týdne, takže nákup platí dál. Každý důvod jen jednou za den
+function upravJidla(){const t=dnes(),u=W().jidlo_uprava?.den===t?W().jidlo_uprava:{den:t,duvody:[],text:''},d=D(t),dn=snezeno(t),zbyva=['obed','vecere'].filter(ch=>!hotovySlot(ch)&&planJidla(t,ch)&&!planJidla(t,ch).vlastni);
+  const prohod=(ch,duvod,text,f)=>{if(u.duvody.includes(duvod))return;const ted=planJidla(t,ch),kam=TYDEN().slice(1).map(e=>[e,planJidla(e,ch)]).filter(([,x])=>x&&!x.vlastni&&f(x,ted)&&!stejne(textJidla(x),dn)).sort((a,b)=>stejne(textJidla(ted),SLOTY.filter(z=>z[0]!==ch).map(z=>textJidla(planJidla(a[0],z[0]))).join())-stejne(textJidla(ted),SLOTY.filter(z=>z[0]!==ch).map(z=>textJidla(planJidla(b[0],z[0]))).join()))[0];
+    if(!kam)return;u.duvody.push(duvod);u.text=text;zapisPlan({[t]:{[ch]:idJidla(kam[1])},[kam[0]]:{[ch]:idJidla(ted)}});web('jidlo_uprava',{...u,duvody:[...u.duvody]})};
+  for(const ch of zbyva){const n=ch==='obed'?'oběd':'večeři';
+    if(stejne(textJidla(planJidla(t,ch)),dn))prohod(ch,'stejne-'+ch,`Prohodil jsem ${n}, ať nemáš dvakrát to samé.`,()=>true);
+    if(d.nafouklost>=3)prohod(ch,'bricho-'+ch,`Břicho tě trápí, proto je na ${n} menší jídlo.`,(x,ted)=>x.kcal<=ted.kcal-60);
+    else if(d.energie<=4)prohod(ch,'energie-'+ch,`Máš málo energie, proto je na ${n} něco rychlejšího.`,(x,ted)=>x.minut<=ted.minut-5)}}
+const odmitnute=new Set();
+function vymen(d,ch){const p=planJidla(d,ch);if(p)odmitnute.add(idJidla(p));let x=nejlepsi(d,ch,{},odmitnute);if(!x){odmitnute.clear();x=nejlepsi(d,ch,{})}if(x)zapisPlan({[d]:{[ch]:idJidla(x)}});prekresli()}
+const vedle=(d,ch)=>zdroj(ch).length>1&&btn('Něco jiného',()=>vymen(d,ch),'odkaz');
+const nazevDne=d=>`${d===dnes()?'Dnes, ':d===plus(dnes(),1)?'Zítra, ':''}${dt(d).toLocaleDateString('cs-CZ',{weekday:'long'})} ${kratce(d)}`;
+const zbytekDne=d=>SLOTY.filter(([ch])=>!(d===dnes()&&hotovySlot(ch))).map(([ch,n])=>[ch,n,planJidla(d,ch)]).filter(x=>x[2]);
+function nakup(){const m=new Map();TYDEN().flatMap(zbytekDne).flatMap(x=>x[2].suroviny||[]).forEach(p=>{const n=p.nazev.replace(/ (vařená|vařené)$/,'');if(/^(sůl|voda|pepř)/i.test(n))return;const o=m.get(n)||{nazev:n};for(const j of['g','ml','ks'])if(p[j])o[j]=(o[j]||0)+p[j];m.set(n,o)});return[...m.values()].sort((a,b)=>a.nazev.localeCompare(b.nazev,'cs'))}
+function strJidlo(){pripravJidla();const u=W().jidlo_uprava,hlava=el('div',{class:'radek'},nadpis('Jídlo na týden','h1 stredni'),ikona('talir',64,1.3));
+  if(!planuju())return el('div',{class:'okraj sloupec'},hlava,el('p',{},stavReceptu==='cekam'?'Načítám kuchařku…':'Kuchařku se teď nepodařilo načíst. Zkus stránku otevřít znovu.'));
+  const dny=TYDEN().map(d=>[d,zbytekDne(d)]).filter(x=>x[1].length),n=nakup();
+  return el('div',{class:'okraj sloupec'},hlava,el('p',{},u?.den===dnes()&&u.text?u.text:'Vybírám z tvé kuchařky. Co ti nesedí, vyměň.'),
+    el('section',{},dny.map(([d,j],i)=>{const[k,b]=souctyJidel(j.map(x=>x[2]));return el('details',{class:'hodnota metrika den-planu','data-k':d,open:i===0||null},el('summary',{},el('b',{class:'nazevDne'},velkym(nazevDne(d))),el('div',{class:'drobne strucne'},j.filter(x=>x[0]!=='svacina').map(x=>el('div',{},x[2].nazev)))),
+      j.map(([ch,n,x])=>el('details',{class:'hodnota metrika jidloPlanu','data-k':d+ch},el('summary',{},el('div',{class:'drobne'},n+(x.minut?`, ${x.minut} min`:'')),el('b',{},x.nazev)),el('div',{class:'poDnech'},popisJidla(x),vedle(d,ch)))),
+      j.length>2&&j.every(x=>x[2].kcal)&&el('p',{class:'drobne soucet'},`Dohromady asi ${cz(k,0)} kcal a ${cz(b,0)} g bílkovin.`))}),
+    n.length>0&&el('details',{class:'hodnota metrika','data-k':'nakup'},el('summary',{},el('b',{},'Nákup na těch 7 dní')),el('ul',{class:'nakup'},n.map(p=>el('li',{},pevne(velkym(surovina(p)))))))))}
+function radJidlo(){const h=new Date().getHours(),j=jidlaDne(dnes()),i=Math.max(0,CHODY.findLastIndex(c=>h>=c[0])),[od,nazev,tipy]=CHODY[i],ch=['snidane','obed','vecere'][i],snedeno=j.some(x=>x.cas>=pad(od)+':00');
+  const [k,b]=souctyJidel(j),zatim=j.length>0&&[odst(el('b',{},'Dnes z fotek '),`asi ${cz(k,0)} kcal a ${cz(b,0)} g bílkovin. Je to odhad a nevyfocené chybí.`),...seznamJidel(j)],cely=btn('Celý týden',()=>jdi('jidlo'),'odkaz');
+  if(planuju()){const z=plus(dnes(),1),konec=h>=21||i===2&&snedeno;
+    if(konec){const l=['snidane','obed','vecere'].map(c=>planJidla(z,c)).filter(Boolean);if(l.length)return radBrief('talir','salvej','Zítra k jídlu',l.map(x=>x.nazev).join(', ')+'.',[cely,...(zatim||[])])}
+    else if(!snedeno){const x=planJidla(dnes(),ch),u=W().jidlo_uprava;if(x)return radBrief('talir','salvej',nazev,x.nazev+'.',[u?.den===dnes()&&u.text&&odst(u.text),...popisJidla(x),vedle(dnes(),ch),cely,...(zatim||[])].filter(Boolean))}
+    return radBrief('talir','salvej','Jídlo',zatim?`Z fotek vím asi o ${cz(k,0)}\u00a0kcal.`:'Plán je v záložce Jídlo.',[cely,...(zatim||[])])}
+  const s=(h>=5&&h<21&&tipy())||[];if(!s.length||snedeno)return zatim&&radBrief('talir','salvej','Jídlo',`Z fotek vím asi o ${cz(k,0)}\u00a0kcal.`,zatim);
+  const x=seradTipy(s)[0];return radBrief('talir','salvej',nazev,x.nazev+'.',[...popisJidla(x),...(zatim||[])].filter(Boolean))}
+
+// ---------- FITNESS: týden dopředu z plánu, dnešek podle rozhodnutí dne ----------
+// po dni, kdy je lepší volno, se jednotka přesune na nejbližší volný den; web.presun {z,na,w} w = den v týdnu, ze kterého je
+function pohybDne(d){const t=A().trenink?.tyden,p=W().presun;if(!t)return null;return p?.na===d?t[p.w]:t[denVTydnu(d)]}
+function presunPohyb(){const t=dnes(),p=W().presun,j=A().trenink;if(!j?.tyden||j.stav==='pauza')return;const{u}=rozhodni();
+  if(p?.z===t){if(u<2)web('presun',null);return}
+  if(u<2||!pohybDne(t)||G().sport)return;const na=TYDEN().slice(1).find(d=>!pohybDne(d));if(na)web('presun',{z:t,na,w:p?.na===t?p.w:denVTydnu(t)})}
+function strFitness(){presunPohyb();const t=A().trenink,c=A().cesta,hlava=el('div',{class:'radek'},nadpis('Pohyb na týden','h1 stredni'),ikona('bota',64,1.3));
+  if(!t)return el('div',{class:'okraj sloupec'},hlava,el('p',{},'Plán pohybu tu zatím není.'));
+  const pr=W().presun,byl=posledni(7,plus(dnes(),-1)).filter(d=>V(d).sport_min),min=byl.reduce((a,d)=>a+V(d).sport_min,0),st=c?.stupne?.findIndex(x=>x.klic===c.ted);
+  return el('div',{class:'okraj sloupec'},hlava,el('p',{},rozhodni().veta),
+    el('section',{},radTrenink(),t.tyden&&t.stav!=='pauza'&&TYDEN().slice(1).map(d=>{const p=pohybDne(d);return p?el('details',{class:'hodnota metrika den-planu','data-k':d},el('summary',{},el('div',{class:'drobne'},velkym(nazevDne(d))+(pr?.na===d?`, přesunuto z ${kratce(pr.z)}`:'')),el('b',{},p.text),el('div',{},`${pevne(p.delka+' min')}, ${p.intenzita}.`)),
+        el('div',{class:'poDnech'},odst(el('b',{},'Co: '),p.obsah.map(malym).join(', ')+'.'),odst(el('b',{},'Proč: '),p.proc),p.uvnitr&&odst(`Když bude venku nevlídno: ${malym(p.uvnitr.text)}, ${p.uvnitr.delka} min.`)))
+      :el('div',{class:'metrika den-planu volno'},el('div',{class:'drobne'},velkym(nazevDne(d))),el('div',{},'Volno.'))})),
+    el('p',{class:'drobne'},'Každé ráno se den upraví podle noci a energie. V pondělí podle celého týdne.',min>0&&` Za posledních 7 dní vím o ${byl.length} ${dni(byl.length)} s pohybem, dohromady ${min} min.`),
+    st>=0&&el('details',{class:'hodnota metrika','data-k':'cesta'},el('summary',{},el('b',{},'Kam to směřuje'),el('div',{class:'drobne'},`${c.stupne[st].nazev}, krok ${st+1} z ${c.stupne.length}`)),el('div',{class:'poDnech'},odst(c.cil),c.stupne.map((x,i)=>odst(el('b',{},`${i+1}. ${x.nazev}${i===st?' (teď)':''}, do ${datum(x.do)}. `),x.cil)))))}
 function radDoplnky(){const p=A().doplnky,h=new Date().getHours();if(!p?.casti?.length||p.plan_z>dnes())return null;const c=[...p.casti].sort((a,b)=>a.od-b.od),t=c.filter(x=>x.od<=h).at(-1)||c[0];
   return radBrief('kapka','horcice','Doplňky: '+malym(t.kdy),pevne(velkym(t.veci.join(', ')))+'.',[...c.filter(x=>x!==t).map(x=>odst(el('b',{},x.kdy+': '),pevne(x.veci.join(', ')))),odst(`Podle plánu z ${datum(p.plan_z)}. Změnu řekni v chatu.`)])}
 const otevrene=()=>(A().kontroly||[]).filter(k=>k.stav!=='hotovo');
@@ -259,7 +327,7 @@ async function obnovNoc(){if(cekam||!chybiNoc())return;cekam=true;kresli();try{l
 
 
 const OBRAZ={spanek:'modra',kyslik:'ruzova',alkohol:'horcice',stres:'salvej',chuze:'oranzova',nic:'salvej'};
-function strDnes(){den=dnes();const x=vecNaDnes(),p=W().plan,odp=p&&p.den===den&&p.klic===x.klic?p.odp:null,potiz=garminPotiz(),s=souhrnDne(den);
+function strDnes(){den=dnes();presunPohyb();pripravJidla();const x=vecNaDnes(),p=W().plan,odp=p&&p.den===den&&p.klic===x.klic?p.odp:null,potiz=garminPotiz(),s=souhrnDne(den);
   const odpovez=o=>{web('plan',{den,klic:x.klic,odp:o});if(o==='ne'&&x.vyres)web('kyslik_vyreseno',den);kresli()};
   const plan=denniPlan(x.klic==='kyslik'?'plice':null);
   return el('div',{class:'okraj sloupec dnes'},pruhDnu(),nadpis(x.nadpis),el('div',{class:'obraz '+OBRAZ[x.klic]},kresba(KRESBY.velke[x.klic],244,'0 0 300 170',1.5)),x.proc&&el('p',{},x.proc),x.navic&&el('p',{},el('b',{},x.navic)),
@@ -420,7 +488,7 @@ function strNastaveni(){const zaloha=()=>{const a=el('a',{href:URL.createObjectU
     !ukazka&&btn([ikona('stahnout'),'Stáhnout zálohu'],zaloha,'obrys sikonou'),!ukazka&&btn([ikona('ukazka'),'Ukázat s ukázkovými daty'],()=>{zapniUkazku()},'obrys sikonou'),!LOCAL&&btn([ikona('zamek'),'Zamknout'],zamkni,'obrys sikonou'))}
 
 // ---------- ukázka ----------
-function zapniUkazku(){moje=doc;doc=structuredClone(doc);ukazka=true;let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;doc.dny={};doc.krev=[['Vitamin B6',18,'nmol/l',20,125],['Hemoglobin',148,'g/l',135,175]].map(([parametr,hodnota,jednotka,min,max])=>({datum:plus(dnes(),-40),lab:'Ukázka',skupina:'Ukázka',parametr,hodnota,jednotka,min,max}));doc.web={chat:W().chat};doc.jidla={};doc.asistent={doplnky:{plan_z:plus(dnes(),-20),casti:[{kdy:'Ráno k jídlu',od:5,veci:['Ukázkový vitamin']},{kdy:'Večer',od:18,veci:['Ukázkový minerál']}]},snidane:[{nazev:'Ukázková kaše s ovocem',kcal:500,bilkoviny:25}],trenink:{stav:'plan',proc:'Ukázkový plán.',tyden:Object.fromEntries([1,2,3,4,5,6,7].map(i=>[i,{text:'Procházka',delka:30,intenzita:'lehce',obsah:['Klidná chůze'],proc:'Ukázka důvodu.'}]))},kontroly:[{klic:'ukazka',co:'Preventivní prohlídka',proc:'Ukázka důvodu.',probrat:'Při nejbližší návštěvě.',priorita:'střední',kdy:'do jara',stav:'ceka'}]};const gd={};doc.garmin={dny:gd,stazeno:new Date().toISOString()};
+function zapniUkazku(){moje=doc;doc=structuredClone(doc);ukazka=true;let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;doc.dny={};doc.krev=[['Vitamin B6',18,'nmol/l',20,125],['Hemoglobin',148,'g/l',135,175]].map(([parametr,hodnota,jednotka,min,max])=>({datum:plus(dnes(),-40),lab:'Ukázka',skupina:'Ukázka',parametr,hodnota,jednotka,min,max}));doc.web={chat:W().chat};doc.jidla={};doc.asistent={doplnky:{plan_z:plus(dnes(),-20),casti:[{kdy:'Ráno k jídlu',od:5,veci:['Ukázkový vitamin']},{kdy:'Večer',od:18,veci:['Ukázkový minerál']}]},snidane:[{nazev:'Ukázková kaše s ovocem',kcal:500,bilkoviny:25},{nazev:'Ukázková omeleta',kcal:520,bilkoviny:30}],tipy:{obed:[{nazev:'Ukázkové kuře s rýží',kcal:650,bilkoviny:40},{nazev:'Ukázkový losos',kcal:640,bilkoviny:38}],vecere:[{nazev:'Ukázková polévka',kcal:450,bilkoviny:20},{nazev:'Ukázkový salát',kcal:430,bilkoviny:22}]},trenink:{stav:'plan',proc:'Ukázkový plán.',tyden:Object.fromEntries([1,2,3,4,5,6,7].map(i=>[i,{text:'Procházka',delka:30,intenzita:'lehce',obsah:['Klidná chůze'],proc:'Ukázka důvodu.'}]))},kontroly:[{klic:'ukazka',co:'Preventivní prohlídka',proc:'Ukázka důvodu.',probrat:'Při nejbližší návštěvě.',priorita:'střední',kdy:'do jara',stav:'ceka'}]};const gd={};doc.garmin={dny:gd,stazeno:new Date().toISOString()};
   const omez=(a,b,v)=>Math.max(a,Math.min(b,Math.round(v)));
   for(let i=89;i>=0;i--){const d={},g={},sp=i<2?5.6+r()*.3:5.4+r()*3,j=doc.potraviny.filter((p,k)=>r()<[.3,.22,.18,.15][k]);
     g.spanek=+sp.toFixed(2);g.skore=omez(40,98,sp*9.5+r()*12);g.kroky=4000+Math.round(r()*8000);g.tep_klid=omez(45,70,58-sp*.6+r()*4);g.hrv=omez(25,90,38+sp*3+r()*5);g.stres_telo=omez(10,80,22+r()*20);g.kyslik=94+omez(0,3,r()*3);g.kyslik_min=88+omez(0,4,r()*4);
@@ -429,16 +497,16 @@ function zapniUkazku(){moje=doc;doc=structuredClone(doc);ukazka=true;let s=7;con
 function vypniUkazku(){doc=moje;moje=null;ukazka=false;tab='dnes';kresli();scrollTo(0,0)}
 
 // ---------- vykreslení ----------
-const TABY=[['dnes','Dnes'],['souvislosti','Souvislosti'],['zdravi','Zdraví']];
-const STRANKY={dnes:strDnes,souvislosti:strSouvislosti,zdravi:strZdravi,zapis:strZapis,krev:strKrev,lekar:strLekar,data:strData,nastaveni:strNastaveni};
-const PLOCHA={dnes:'#f3eddf',nastaveni:'#f3eddf',zapis:'#f3eddf',souvislosti:'#e6c9c1',data:'#b9c4cc',zdravi:'#bfc7a3',krev:'#bfc7a3',lekar:'#bfc7a3'};
-const IKONA_TABU={dnes:'oko',souvislosti:'smycky',zdravi:'srdce'},noc=matchMedia('(prefers-color-scheme:dark)');
+const TABY=[['dnes','Dnes'],['jidlo','Jídlo'],['fitness','Fitness'],['souvislosti','Souvislosti'],['zdravi','Zdraví']];
+const STRANKY={dnes:strDnes,jidlo:strJidlo,fitness:strFitness,souvislosti:strSouvislosti,zdravi:strZdravi,zapis:strZapis,krev:strKrev,lekar:strLekar,data:strData,nastaveni:strNastaveni};
+const PLOCHA={dnes:'#f3eddf',jidlo:'#ecd192',fitness:'#ecbd9d',nastaveni:'#f3eddf',zapis:'#f3eddf',souvislosti:'#e6c9c1',data:'#b9c4cc',zdravi:'#bfc7a3',krev:'#bfc7a3',lekar:'#bfc7a3'};
+const IKONA_TABU={dnes:'oko',jidlo:'talir',fitness:'bota',souvislosti:'smycky',zdravi:'srdce'},noc=matchMedia('(prefers-color-scheme:dark)');
 function obarvi(b){document.documentElement.style.setProperty('--barva',b);document.querySelector('meta[name=theme-color]').content=noc.matches?'#171412':b}
 noc.addEventListener('change',()=>obarvi(doc?PLOCHA[tab]:PLOCHA.dnes));
 function jdi(t){tab=t;history.pushState({tab:t},'');kresli();scrollTo(0,0);document.querySelector('#main h1')?.focus({preventScroll:true})}
 addEventListener('popstate',e=>{if(!doc)return;tab=STRANKY[e.state?.tab]?e.state.tab:'dnes';if(tab!=='zapis')den=dnes();kresli();scrollTo(0,0)});
 function kresli(){skryjTip();$('banner').hidden=!ukazka;const hlavni=TABY.some(t=>t[0]===tab);obarvi(PLOCHA[tab]);
-  $('horni').hidden=tab==='zapis';$('tabs').hidden=!hlavni;$('zpet').hidden=hlavni;$('nastaveni').hidden=!hlavni;$('kde').textContent=tab==='dnes'?dt(dnes()).toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase()):tab==='zdravi'?'Zdraví':hlavni?'Souvislost týdne':'';
+  $('horni').hidden=tab==='zapis';$('tabs').hidden=!hlavni;$('zpet').hidden=hlavni;$('nastaveni').hidden=!hlavni;$('kde').textContent=tab==='dnes'?dt(dnes()).toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase()):{zdravi:'Zdraví',jidlo:'Příštích 7 dní',fitness:'Příštích 7 dní',souvislosti:'Souvislost týdne'}[tab]||'';
   $('tabs').replaceChildren(...TABY.map(([k,t])=>el('button',{type:'button','aria-current':tab===k?'page':null,onclick:()=>{if(tab!==k)jdi(k)}},ikona(IKONA_TABU[k],32,tab===k?2.6:1.5),el('span',{},t))));
   const o=STRANKY[tab](),[uzel,po]=Array.isArray(o)?o:[o];$('main').replaceChildren(uzel);po?.()}
 let sirka=innerWidth,rs;addEventListener('resize',()=>{if(innerWidth===sirka)return;sirka=innerWidth;clearTimeout(rs);rs=setTimeout(()=>{if(doc&&tab==='data')kresli()},150)});
