@@ -217,18 +217,24 @@ function radTrenink(){const t=A().trenink;if(!t)return null;const p=t.tyden?.[de
 const jidlaDne=d=>doc.jidla?.[d]||[];
 const souctyJidel=j=>['kcal','bilkoviny'].map(p=>j.reduce((a,x)=>a+(x[p]||0),0));
 const seznamJidel=j=>j.map(x=>odst(el('b',{},`${x.cas} ${x.nazev}: `),x.polozky.map(p=>malym(p.nazev)).join(', ')+(x.reakce?`. Potom: ${x.reakce.replace(/^\d\d:\d\d: /,'')}`:'.')));
-const CHODY=[[5,'Snídaně',()=>A().snidane],[11,'Oběd',()=>A().tipy?.obed],[16,'Večeře',()=>A().tipy?.vecere]];
+// kuchařka je vlastní soubor v soukromém repozitáři, web ji jen čte; když není, zůstanou návrhy z plánu
+let recepty=[];
+async function nactiRecepty(){if(LOCAL||ukazka||recepty.length)return;
+  try{const r=await fetch(`https://api.github.com/repos/${pristup.repo}/contents/recepty.json`,{headers:{Authorization:`Bearer ${pristup.token}`,Accept:'application/vnd.github+json'}});if(!r.ok)return;const j=JSON.parse(new TextDecoder().decode(fromB64((await r.json()).content)));if(!Array.isArray(j))return;recepty=j.filter(x=>x?.nazev&&Array.isArray(x.suroviny));if(tab==='dnes')kresli()}catch{}}
+const zKucharky=(ch,jinak)=>{const l=ukazka?[]:recepty.filter(x=>x.chod===ch);return l.length?l:jinak};
+const surovina=p=>malym(p.nazev)+(p.g?` ${cz(p.g)} g`:p.ml?` ${cz(p.ml)} ml`:p.ks?` ${cz(p.ks)} ks`:'');
+const CHODY=[[5,'Snídaně',()=>zKucharky('snidane',A().snidane)],[11,'Oběd',()=>zKucharky('obed',A().tipy?.obed)],[16,'Večeře',()=>zKucharky('vecere',A().tipy?.vecere)]];
 let dalsiTip=0;
 // návrh neopakuje, co už dnes bylo: hlavní surovina (maso, ryby, vejce) váží nejvíc, pak příloha, nejmíň včerejšek. Při shodě se střídají po dnech
 const SUROVINA=/rýž|brambor|batát|pohank|vloč|těstovin|nudl/gi,skupinyJidla=t=>SKUPINY.filter(x=>['maso','ryby','vejce'].includes(x[0])&&x[1].test(t)).map(x=>x[0]),prilohy=t=>(t.match(SUROVINA)||[]).map(x=>x.toLowerCase());
 function seradTipy(s){const text=d=>jidlaDne(d).flatMap(x=>[x.nazev,...x.polozky.map(p=>p.nazev)]).join(' | '),dn=text(dnes()),vc=text(plus(dnes(),-1)),bylo=(t,x)=>skupinyJidla(x).filter(k=>skupinyJidla(t).includes(k)).length,
-  body=x=>{const t=`${x.nazev} ${x.detail||''}`;return 10*bylo(t,dn)+3*prilohy(t).some(p=>prilohy(dn).includes(p))+2*bylo(t,vc)+(vc.includes(x.nazev)?2:0)},o=Math.floor(dt(dnes())/864e5)%s.length;
+  body=x=>{const t=`${x.nazev} ${x.suroviny?x.suroviny.map(p=>p.nazev).join(' | '):x.detail||''}`;return 10*bylo(t,dn)+3*prilohy(t).some(p=>prilohy(dn).includes(p))+2*bylo(t,vc)+(vc.includes(x.nazev)?2:0)},o=Math.floor(dt(dnes())/864e5)%s.length;
   return[...s.slice(o),...s.slice(0,o)].map(x=>[body(x),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])}
 function radJidlo(){const h=new Date().getHours(),j=jidlaDne(dnes()),i=CHODY.findLastIndex(c=>h>=c[0]),[od,nazev,tipy]=CHODY[Math.max(i,0)],s=(i>=0&&h<21&&tipy())||[],snedeno=j.some(x=>x.cas>=pad(od)+':00');
   const [k,b]=souctyJidel(j),zatim=j.length>0&&[odst(el('b',{},'Dnes z fotek '),`asi ${cz(k,0)} kcal a ${cz(b,0)} g bílkovin. Je to odhad a nevyfocené chybí.`),...seznamJidel(j)];
   if(!s.length||snedeno)return zatim&&radBrief('talir','salvej','Jídlo',`Z fotek vím asi o ${cz(k,0)}\u00a0kcal.`,zatim);
   const x=seradTipy(s)[dalsiTip%s.length];
-  return radBrief('talir','salvej',nazev,`Třeba ${malym(x.nazev)}.`,[x.detail&&odst(x.detail),x.kcal&&odst(`Odhad ${cz(x.kcal,0)} kcal${x.bilkoviny?`, ${cz(x.bilkoviny,0)} g bílkovin`:''}.`),s.length>1&&btn('Něco jiného',()=>{dalsiTip++;const o=[...document.querySelectorAll('.plan details')].map(e=>e.open);kresli();document.querySelectorAll('.plan details').forEach((e,n)=>{e.open=o[n]})},'odkaz'),...(zatim||[])].filter(Boolean))}
+  return radBrief('talir','salvej',nazev,`Třeba ${malym(x.nazev)}.`,[x.detail&&odst(x.detail),x.suroviny&&odst(el('b',{},'Suroviny: '),pevne(x.suroviny.map(surovina).join(', '))+'.'),x.postup?.length>0&&el('ol',{class:'drobne postup'},x.postup.map(k=>el('li',{},k))),x.minut&&odst(`Zabere asi ${x.minut} min.`),x.kcal&&odst(`Odhad ${cz(x.kcal,0)} kcal${x.bilkoviny?`, ${cz(x.bilkoviny,0)} g bílkovin`:''}.`),s.length>1&&btn('Něco jiného',()=>{dalsiTip++;const o=[...document.querySelectorAll('.plan details')].map(e=>e.open);kresli();document.querySelectorAll('.plan details').forEach((e,n)=>{e.open=o[n]})},'odkaz'),...(zatim||[])].filter(Boolean))}
 function radDoplnky(){const p=A().doplnky,h=new Date().getHours();if(!p?.casti?.length||p.plan_z>dnes())return null;const c=[...p.casti].sort((a,b)=>a.od-b.od),t=c.filter(x=>x.od<=h).at(-1)||c[0];
   return radBrief('kapka','horcice','Doplňky: '+malym(t.kdy),pevne(velkym(t.veci.join(', ')))+'.',[...c.filter(x=>x!==t).map(x=>odst(el('b',{},x.kdy+': '),pevne(x.veci.join(', ')))),odst(`Podle plánu z ${datum(p.plan_z)}. Změnu řekni v chatu.`)])}
 const otevrene=()=>(A().kontroly||[]).filter(k=>k.stav!=='hotovo');
@@ -451,7 +457,7 @@ function ukazLogin(r,zprava=''){rezim=r;const novy=r==='novy',h=$('heslo');$('ap
   $('heslo-popis').textContent=r==='heslo'?'Dlouhé heslo':novy?`Nový PIN, aspoň ${PIN_MIN} znaků`:'PIN';$('login-popis').hidden=!novy;$('login-popis').textContent='Příště se na tomhle zařízení přihlásíš jen PINem.';
   $('heslo2').hidden=$('heslo2-popis').hidden=!novy;$('heslo2').required=novy;h.autocomplete=r==='heslo'?'current-password':'off';h.value=$('heslo2').value='';
   $('otevrit').textContent=novy?'Uložit PIN':'Otevřít';$('jinak').hidden=r==='heslo';$('jinak').textContent=novy?'Teď ne':'Zapomněl jsem PIN';$('login-msg').textContent=zprava;h.focus()}
-function ukazAplikaci(){$('login').hidden=true;$('app').hidden=false;history.replaceState({tab:'dnes'},'');tab='dnes';kresli();obnovNoc();nactiPocasi()}
+function ukazAplikaci(){$('login').hidden=true;$('app').hidden=false;history.replaceState({tab:'dnes'},'');tab='dnes';kresli();obnovNoc();nactiPocasi();nactiRecepty()}
 $('login').addEventListener('submit',async e=>{e.preventDefault();const h=$('heslo').value.trim(),msg=t=>{$('login-msg').textContent=t};$('otevrit').disabled=true;msg('Chvilku…');
   try{if(rezim==='novy'){if(h.length<PIN_MIN)throw Error(`PIN musí mít aspoň ${PIN_MIN} znaků`);if(h!==$('heslo2').value.trim())throw Error('PINy se neshodují');await ulozPin(h,pristup);ukazAplikaci()}
     else{const pinem=rezim==='pin';pristup=pinem?await odemkniPinem(h):await odemkni(h);doc=await nacti();ls.set('p',JSON.stringify(pristup));if(pinem)ukazAplikaci();else ukazLogin('novy')}}
