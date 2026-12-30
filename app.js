@@ -493,7 +493,7 @@ function castZaznamy(){const kl=dnySDaty().reverse(),i=el('input',{type:'date',c
 // ---------- NASTAVENÍ ----------
 function strNastaveni(){const zaloha=()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(doc,null,1)],{type:'application/json'})),download:`zdravi-${dnes()}.json`});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
   return el('div',{class:'okraj sloupec'},nadpis('Nastavení','h1 stredni'),el('p',{},garminPotiz()||(maGarmin()?`Hodinky poslaly data naposledy ${new Date(doc.garmin.stazeno).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'})}.`:'Hodinky zatím nic neposlaly.')),
-    !ukazka&&btn([ikona('stahnout'),'Stáhnout zálohu'],zaloha,'obrys sikonou'),!ukazka&&btn([ikona('ukazka'),'Ukázat s ukázkovými daty'],()=>{zapniUkazku()},'obrys sikonou'),!LOCAL&&btn([ikona('zamek'),'Zamknout'],zamkni,'obrys sikonou'))}
+    !ukazka&&btn([ikona('stahnout'),'Stáhnout zálohu'],zaloha,'obrys sikonou'),!ukazka&&btn([ikona('ukazka'),'Ukázat s ukázkovými daty'],()=>{zapniUkazku()},'obrys sikonou'),!LOCAL&&!ukazka&&!!window.PublicKeyCredential&&(tvar.get()?btn(`Vypnout ${ZPUSOB}`,()=>{tvar.del();kresli()},'odkaz stred'):btn(`Zapnout ${ZPUSOB}`,()=>zapniOblicej().then(kresli,x=>stav(x.message==='nepodporuje'?'Tenhle prohlížeč to neumí.':'Nepovedlo se to zapnout.',true)),'obrys')),!LOCAL&&btn([ikona('zamek'),'Zamknout'],zamkni,'obrys sikonou'))}
 
 // ---------- ukázka ----------
 function zapniUkazku(){moje=doc;doc=structuredClone(doc);ukazka=true;let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;doc.dny={};doc.krev=[['Vitamin B6',18,'nmol/l',20,125],['Hemoglobin',148,'g/l',135,175]].map(([parametr,hodnota,jednotka,min,max])=>({datum:plus(dnes(),-40),lab:'Ukázka',skupina:'Ukázka',parametr,hodnota,jednotka,min,max}));doc.web={chat:W().chat,odkazy:W().odkazy};doc.jidla={};doc.asistent={doplnky:{plan_z:plus(dnes(),-20),casti:[{kdy:'Ráno k jídlu',od:5,veci:['Ukázkový vitamin']},{kdy:'Večer',od:18,veci:['Ukázkový minerál']}]},snidane:[{nazev:'Ukázková kaše s ovocem',kcal:500,bilkoviny:25},{nazev:'Ukázková omeleta',kcal:520,bilkoviny:30}],tipy:{obed:[{nazev:'Ukázkové kuře s rýží',kcal:650,bilkoviny:40},{nazev:'Ukázkový losos',kcal:640,bilkoviny:38}],vecere:[{nazev:'Ukázková polévka',kcal:450,bilkoviny:20},{nazev:'Ukázkový salát',kcal:430,bilkoviny:22}]},trenink:{stav:'plan',proc:'Ukázkový plán.',tyden:Object.fromEntries([1,2,3,4,5,6,7].map(i=>[i,{text:'Procházka',delka:30,intenzita:'lehce',obsah:['Klidná chůze'],proc:'Ukázka důvodu.'}]))},kontroly:[{klic:'ukazka',co:'Preventivní prohlídka',proc:'Ukázka důvodu.',probrat:'Při nejbližší návštěvě.',priorita:'střední',kdy:'do jara',stav:'ceka'}]};const gd={};doc.garmin={dny:gd,stazeno:new Date().toISOString()};
@@ -521,7 +521,7 @@ let sirka=innerWidth,rs;addEventListener('resize',()=>{if(innerWidth===sirka)ret
 $('zpet').addEventListener('click',()=>history.back());$('konec-ukazky').addEventListener('click',vypniUkazku);$('nastaveni').append(ikona('nastaveni',28,1.8));$('nastaveni').addEventListener('click',()=>jdi('nastaveni'));
 
 // ---------- přihlášení ----------
-// Dlouhé heslo odemkne klic.json z webu. PIN odemkne kopii uloženou jen v tomhle zařízení, má 5 pokusů.
+// Dlouhé heslo odemkne klic.json z webu, Face ID kopii uloženou v zařízení. PIN odemkne kopii uloženou jen v tomhle zařízení, má 5 pokusů.
 const PIN='prehled.pin',PIN_MIN=6,POKUSU=5;let rezim='heslo';
 const trvale={get:()=>{try{return JSON.parse(localStorage.getItem(PIN))}catch{return null}},set:v=>localStorage.setItem(PIN,JSON.stringify(v)),del:()=>{try{localStorage.removeItem(PIN)}catch{}}};
 async function odvod(heslo,s,i,ucel){const z=await crypto.subtle.importKey('raw',new TextEncoder().encode(heslo),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:s,iterations:i,hash:'SHA-256'},z,{name:'AES-GCM',length:256},false,[ucel])}
@@ -530,18 +530,41 @@ async function odemkni(heslo){const r=await fetch('klic.json',{cache:'no-store'}
 async function ulozPin(pin,data){const s=crypto.getRandomValues(new Uint8Array(16)),v=crypto.getRandomValues(new Uint8Array(12)),i=1000000;const d=await crypto.subtle.encrypt({name:'AES-GCM',iv:v},await odvod(pin,s,i,'encrypt'),new TextEncoder().encode(JSON.stringify(data)));trvale.set({s:toB64(s),v:toB64(v),i,d:toB64(new Uint8Array(d)),pokusy:0})}
 async function odemkniPinem(pin){const k=trvale.get();if(!k)throw Error('PIN tu není nastavený');k.pokusy++;trvale.set(k);const o=await rozsifruj(k,pin);if(o){k.pokusy=0;trvale.set(k);return o}
   const zb=POKUSU-k.pokusy;if(zb>0)throw Error(`PIN nesedí, zbývá pokusů: ${zb}`);trvale.del();ukazLogin('heslo');throw Error('PIN jsem po pěti chybách smazal, zadej dlouhé heslo')}
-function ukazLogin(r,zprava=''){rezim=r;const novy=r==='novy',h=$('heslo');$('app').hidden=true;$('login').hidden=false;obarvi(PLOCHA.dnes);
-  $('heslo-popis').textContent=r==='heslo'?'Dlouhé heslo':novy?`Nový PIN, aspoň ${PIN_MIN} znaků`:'PIN';$('login-popis').hidden=!novy;$('login-popis').textContent='Příště se na tomhle zařízení přihlásíš jen PINem.';
+// Face ID: telefon po ověření obličeje vydá tajemství (WebAuthn PRF), které odemkne přístup zašifrovaný jen v tomhle zařízení. Bez obličeje je uložená kopie k ničemu.
+const OBLICEJ='prehled.oblicej',IPHONE=/iPhone|iPad/.test(navigator.userAgent),ZPUSOB=IPHONE?'Face ID':'otisk nebo obličej';
+const tvar={get:()=>{try{return JSON.parse(localStorage.getItem(OBLICEJ))}catch{return null}},set:v=>localStorage.setItem(OBLICEJ,JSON.stringify(v)),del:()=>{try{localStorage.removeItem(OBLICEJ)}catch{}},nechce:()=>{try{return!!localStorage.getItem(OBLICEJ+'.ne')}catch{return false}}};
+const umiOblicej=async()=>{try{return!LOCAL&&!!window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch{return false}};
+const nahoda=n=>crypto.getRandomValues(new Uint8Array(n)),klicTvare=(b,ucel)=>crypto.subtle.importKey('raw',b,'AES-GCM',false,[ucel]);
+async function tajemstvi(id,sul){const c=await navigator.credentials.get({publicKey:{challenge:nahoda(32),rpId:location.hostname,allowCredentials:[{type:'public-key',id,transports:['internal']}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:sul}}}}});return c?.getClientExtensionResults().prf?.results?.first}
+async function zapniOblicej(){const sul=nahoda(32),c=await navigator.credentials.create({publicKey:{challenge:nahoda(32),rp:{id:location.hostname,name:'Přehled'},user:{id:nahoda(16),name:'Přehled',displayName:'Přehled'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},timeout:60000,extensions:{prf:{eval:{first:sul}}}}});
+  const id=new Uint8Array(c.rawId),e=c.getClientExtensionResults().prf;if(!e?.enabled&&!e?.results)throw Error('nepodporuje');
+  const t=e.results?.first||await tajemstvi(id,sul);if(!t)throw Error('nepodporuje');
+  const v=nahoda(12),d=await crypto.subtle.encrypt({name:'AES-GCM',iv:v},await klicTvare(t,'encrypt'),new TextEncoder().encode(JSON.stringify(pristup)));
+  tvar.set({id:toB64(id),s:toB64(sul),v:toB64(v),d:toB64(new Uint8Array(d))})}
+async function odemkniOblicejem(){const k=tvar.get(),t=await tajemstvi(fromB64(k.id),fromB64(k.s));if(!t)throw Error('nepodporuje');
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(k.v)},await klicTvare(t,'decrypt'),fromB64(k.d))))}
+async function poOvereni(){if(!tvar.get()&&!tvar.nechce()&&await umiOblicej())ukazLogin('novyOblicej');else if(!tvar.get()&&!trvale.get())ukazLogin('novy');else ukazAplikaci()}
+let overuje=false;
+async function oblicejem(potichu){if(overuje)return;overuje=true;const msg=t=>{$('login-msg').textContent=t};
+  try{if(rezim==='novyOblicej'){await zapniOblicej();ukazAplikaci()}
+    else{const p=await odemkniOblicejem();msg('Chvilku…');pristup=p;doc=await nacti();ls.set('p',JSON.stringify(pristup));ukazAplikaci()}}
+  catch(x){if(x instanceof Neplatny){tvar.del();trvale.del();ukazLogin('heslo',x.message+'.')}
+    else if(x.message==='nepodporuje'){tvar.del();ukazLogin(rezim==='novyOblicej'&&!trvale.get()?'novy':trvale.get()?'pin':'heslo','Tenhle prohlížeč to neumí.')}
+    else msg(x.name==='NotAllowedError'||x.name==='AbortError'?potichu?'':'Ověření se nepovedlo. Zkus to znovu.':x.name==='OperationError'?'Uložený přístup nejde otevřít. Přihlas se jinak.':x.message+'.')}
+  finally{overuje=false}}
+function ukazLogin(r,zprava=''){rezim=r;const novy=r==='novy',h=$('heslo'),tv=r==='oblicej'||r==='novyOblicej';$('app').hidden=true;$('login').hidden=false;obarvi(PLOCHA.dnes);
+  $('heslo-popis').textContent=r==='heslo'?'Dlouhé heslo':novy?`Nový PIN, aspoň ${PIN_MIN} znaků`:'PIN';$('login-popis').hidden=!novy&&r!=='novyOblicej';$('login-popis').textContent=novy?'Příště se na tomhle zařízení přihlásíš jen PINem.':`Příště nic nepiš, stačí ${ZPUSOB}.`;h.hidden=$('heslo-popis').hidden=tv;h.required=!tv;
   $('heslo2').hidden=$('heslo2-popis').hidden=!novy;$('heslo2').required=novy;h.autocomplete=r==='heslo'?'current-password':'off';h.value=$('heslo2').value='';
-  $('otevrit').textContent=novy?'Uložit PIN':'Otevřít';$('jinak').hidden=r==='heslo';$('jinak').textContent=novy?'Teď ne':'Zapomněl jsem PIN';$('login-msg').textContent=zprava;h.focus()}
+  $('otevrit').textContent=novy?'Uložit PIN':'Otevřít';$('jinak').hidden=r==='heslo';$('jinak').textContent=novy?'Teď ne':'Zapomněl jsem PIN';$('login-msg').textContent=zprava;
+  if(tv){$('otevrit').textContent=r==='oblicej'?`Otevřít přes ${ZPUSOB}`:`Zapnout ${ZPUSOB}`;$('jinak').textContent=r==='oblicej'?'Otevřít jinak':'Teď ne';$('otevrit').focus()}else h.focus()}
 function ukazAplikaci(){$('login').hidden=true;$('app').hidden=false;history.replaceState({tab:'dnes'},'');tab='dnes';kresli();obnovNoc();nactiPocasi();nactiRecepty()}
-$('login').addEventListener('submit',async e=>{e.preventDefault();const h=$('heslo').value.trim(),msg=t=>{$('login-msg').textContent=t};$('otevrit').disabled=true;msg('Chvilku…');
+$('login').addEventListener('submit',async e=>{e.preventDefault();if(rezim==='oblicej'||rezim==='novyOblicej')return oblicejem();const h=$('heslo').value.trim(),msg=t=>{$('login-msg').textContent=t};$('otevrit').disabled=true;msg('Chvilku…');
   try{if(rezim==='novy'){if(h.length<PIN_MIN)throw Error(`PIN musí mít aspoň ${PIN_MIN} znaků`);if(h!==$('heslo2').value.trim())throw Error('PINy se neshodují');await ulozPin(h,pristup);ukazAplikaci()}
-    else{const pinem=rezim==='pin';pristup=pinem?await odemkniPinem(h):await odemkni(h);doc=await nacti();ls.set('p',JSON.stringify(pristup));if(pinem)ukazAplikaci();else ukazLogin('novy')}}
-  catch(x){if(x instanceof Neplatny){trvale.del();ukazLogin('heslo')}else $('heslo').value='';msg(x.message+'.')}
+    else{const pinem=rezim==='pin';pristup=pinem?await odemkniPinem(h):await odemkni(h);doc=await nacti();ls.set('p',JSON.stringify(pristup));await poOvereni()}}
+  catch(x){if(x instanceof Neplatny){trvale.del();tvar.del();ukazLogin('heslo')}else $('heslo').value='';msg(x.message+'.')}
   $('otevrit').disabled=false});
-$('jinak').addEventListener('click',()=>{if(rezim==='novy')ukazAplikaci();else{trvale.del();ukazLogin('heslo')}});
+$('jinak').addEventListener('click',()=>{if(rezim==='novy')ukazAplikaci();else if(rezim==='novyOblicej'){try{localStorage.setItem(OBLICEJ+'.ne','1')}catch{}if(trvale.get())ukazAplikaci();else ukazLogin('novy')}else if(rezim==='oblicej')ukazLogin(trvale.get()?'pin':'heslo');else{trvale.del();ukazLogin('heslo')}});
 async function zamkni(){if(fronta.length)await uloz();if(fronta.length&&!confirm('Poslední změny se neuložily. Opravdu zamknout?'))return;ls.del('p');fronta=[];location.reload()}
 (async()=>{let zprava='';try{if(LOCAL){doc=await nacti();return ukazAplikaci()}const p=ls.get('p');if(p){pristup=JSON.parse(p);doc=await nacti();return ukazAplikaci()}}
-  catch(e){if(LOCAL){document.body.textContent=e.message;return}ls.del('p');if(e instanceof Neplatny)trvale.del();zprava=e.message+'.'}
-  ukazLogin(trvale.get()?'pin':'heslo',zprava)})();
+  catch(e){if(LOCAL){document.body.textContent=e.message;return}ls.del('p');if(e instanceof Neplatny){trvale.del();tvar.del()}zprava=e.message+'.'}
+  ukazLogin(tvar.get()?'oblicej':trvale.get()?'pin':'heslo',zprava);if(rezim==='oblicej')oblicejem(true)})();
