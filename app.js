@@ -545,13 +545,23 @@ async function odemkniOblicejem(){const k=tvar.get(),t=await tajemstvi(fromB64(k
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(k.v)},await klicTvare(t,'decrypt'),fromB64(k.d))))}
 async function poOvereni(){if(!tvar.get()&&!tvar.nechce()&&await umiOblicej())ukazLogin('novyOblicej');else if(!tvar.get()&&!trvale.get())ukazLogin('novy');else ukazAplikaci()}
 let overuje=false;
-async function oblicejem(potichu){if(overuje)return;overuje=true;const msg=t=>{$('login-msg').textContent=t};
+async function oblicejem(potichu){if(overuje)return false;overuje=true;let zruseno=false;const msg=t=>{$('login-msg').textContent=t};
   try{if(rezim==='novyOblicej'){await zapniOblicej();ukazAplikaci()}
     else{const p=await odemkniOblicejem();msg('Chvilku…');pristup=p;doc=await nacti();ls.set('p',JSON.stringify(pristup));ukazAplikaci()}}
-  catch(x){if(x instanceof Neplatny){tvar.del();trvale.del();ukazLogin('heslo',x.message+'.')}
+  catch(x){zruseno=x.name==='NotAllowedError';if(x instanceof Neplatny){tvar.del();trvale.del();ukazLogin('heslo',x.message+'.')}
     else if(x.message==='nepodporuje'){tvar.del();ukazLogin(rezim==='novyOblicej'&&!trvale.get()?'novy':trvale.get()?'pin':'heslo','Tenhle prohlížeč to neumí.')}
     else msg(x.name==='NotAllowedError'||x.name==='AbortError'?potichu?'':'Ověření se nepovedlo. Zkus to znovu.':x.name==='OperationError'?'Uložený přístup nejde otevřít. Přihlas se jinak.':x.message+'.')}
-  finally{overuje=false}}
+  finally{overuje=false}return zruseno}
+// Po otevření se Face ID spustí samo. Safari ho odmítne, dokud stránka nemá fokus, proto se na něj čeká a okamžité odmítnutí se zkusí znovu.
+// Když se okno ukázalo a on ho zavřel, znovu samo nevyskočí; stačí klepnout kamkoliv.
+let hlidam=false;
+async function samo(){if(hlidam)return;hlidam=true;
+  try{for(let i=0,pokus=0;i<100&&pokus<4&&rezim==='oblicej'&&!$('login').hidden;i++){if(document.hidden||!document.hasFocus()||overuje){if(i%5===4)window.focus();await spi(100);continue}
+    const t=performance.now();pokus++;if(!await oblicejem(true)||performance.now()-t>700)break;await spi(400)}}
+  finally{hlidam=false}}
+const ceka=()=>rezim==='oblicej'&&!$('login').hidden&&$('app').hidden;
+document.addEventListener('click',e=>{if(ceka()&&!e.target.closest('button'))oblicejem()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ceka())samo()});addEventListener('pageshow',e=>{if(e.persisted&&ceka())samo()});
 function ukazLogin(r,zprava=''){rezim=r;const novy=r==='novy',h=$('heslo'),tv=r==='oblicej'||r==='novyOblicej';$('app').hidden=true;$('login').hidden=false;obarvi(PLOCHA.dnes);
   $('heslo-popis').textContent=r==='heslo'?'Dlouhé heslo':novy?`Nový PIN, aspoň ${PIN_MIN} znaků`:'PIN';$('login-popis').hidden=!novy&&r!=='novyOblicej';$('login-popis').textContent=novy?'Příště se na tomhle zařízení přihlásíš jen PINem.':`Příště nic nepiš, stačí ${ZPUSOB}.`;h.hidden=$('heslo-popis').hidden=tv;h.required=!tv;
   $('heslo2').hidden=$('heslo2-popis').hidden=!novy;$('heslo2').required=novy;h.autocomplete=r==='heslo'?'current-password':'off';h.value=$('heslo2').value='';
@@ -564,7 +574,7 @@ $('login').addEventListener('submit',async e=>{e.preventDefault();if(rezim==='ob
   catch(x){if(x instanceof Neplatny){trvale.del();tvar.del();ukazLogin('heslo')}else $('heslo').value='';msg(x.message+'.')}
   $('otevrit').disabled=false});
 $('jinak').addEventListener('click',()=>{if(rezim==='novy')ukazAplikaci();else if(rezim==='novyOblicej'){try{localStorage.setItem(OBLICEJ+'.ne','1')}catch{}if(trvale.get())ukazAplikaci();else ukazLogin('novy')}else if(rezim==='oblicej')ukazLogin(trvale.get()?'pin':'heslo');else{trvale.del();ukazLogin('heslo')}});
-async function zamkni(){if(fronta.length)await uloz();if(fronta.length&&!confirm('Poslední změny se neuložily. Opravdu zamknout?'))return;ls.del('p');fronta=[];location.reload()}
+async function zamkni(){if(fronta.length)await uloz();if(fronta.length&&!confirm('Poslední změny se neuložily. Opravdu zamknout?'))return;ls.del('p');ls.set('zamceno','1');fronta=[];location.reload()}
 (async()=>{let zprava='';try{if(LOCAL){doc=await nacti();return ukazAplikaci()}const p=ls.get('p');if(p){pristup=JSON.parse(p);doc=await nacti();return ukazAplikaci()}}
   catch(e){if(LOCAL){document.body.textContent=e.message;return}ls.del('p');if(e instanceof Neplatny){trvale.del();tvar.del()}zprava=e.message+'.'}
-  ukazLogin(tvar.get()?'oblicej':trvale.get()?'pin':'heslo',zprava);if(rezim==='oblicej')oblicejem(true)})();
+  ukazLogin(tvar.get()?'oblicej':trvale.get()?'pin':'heslo',zprava);const z=ls.get('zamceno');ls.del('zamceno');if(rezim==='oblicej'&&!z)samo()})();
