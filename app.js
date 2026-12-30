@@ -313,7 +313,10 @@ const otevrene=()=>(A().kontroly||[]).filter(k=>k.stav!=='hotovo');
 const kdyKontrola=k=>k.termin?`${k.termin===dnes()?'Dnes':datum(k.termin)}`:k.kdy;
 function radKontrola(hlavni){const t=dnes(),k=otevrene().filter(k=>k.termin?k.termin>=t&&k.termin<=plus(t,7):k.ted&&k.klic!==hlavni).sort((a,b)=>(a.termin||'9')<(b.termin||'9')?-1:1)[0];
   return k&&radBrief('list','modra',k.co,k.termin?`Termín: ${malym(kdyKontrola(k))}.`:'Ještě není objednané.',[odst(k.proc),k.probrat&&odst(k.probrat)].filter(Boolean))}
-function denniPlan(hlavni){const r=[radSpanek(),radTrenink(),radJidlo(),radDoplnky(),radKontrola(hlavni)].filter(Boolean);return el('section',{class:'plan'},r)}
+// nové zprávy a výsledky nalezené na Disku (asistent.nalezy), jen poslední 3 dny
+function radNalezy(){const l=(A().nalezy||[]).filter(x=>x.den>=plus(dnes(),-2)&&x.den<=dnes()).sort((a,b)=>a.den<b.den?1:-1);if(!l.length)return null;
+  return radBrief('list','modra','Nové z Disku',l[0].text,[...l.slice(1).map(x=>odst(el('b',{},`${datum(x.den)} `),x.text)),...l.filter(x=>x.soubor).map(x=>odst('Soubor: '+x.soubor)),btn('Otevřít Zdraví',()=>jdi('zdravi'),'odkaz')])}
+function denniPlan(hlavni){const r=[radSpanek(),radTrenink(),radJidlo(),radDoplnky(),radKontrola(hlavni),radNalezy()].filter(Boolean);return el('section',{class:'plan'},r)}
 
 // ---------- čerstvá noc z Garminu: web přepíše obnovit.txt, tím GitHub spustí stažení ----------
 let cekam=false;const OBNOV='prehled.obnova';
@@ -395,6 +398,8 @@ function strSouvislosti(){const{dost,seznam}=najdiSouvislosti(),naz=W().souvislo
     el('div',{class:'dole'},n==='ano'?el('p',{class:'zapsano'},el('b',{},'Sedí ti to. '),'Budu to sledovat dál.'):el('div',{class:'dvojice'},btn('Sedí mi to',()=>rekni('ano'),'plny'),btn('Nesedí',()=>rekni('ne'),'obrys')),data))}
 
 // ---------- ZDRAVÍ ----------
+// norma 0 až 0 = v moči se to nemá najít; číslo a jednotka by jen mátly
+const nemaByt=k=>k.min===0&&k.max===0,kolik=k=>nemaByt(k)&&!k.hodnota?'nenalezeno':`${cz(k.hodnota,2)} ${k.jednotka}`.trim();
 const stavK=k=>k.max!=null&&k.hodnota>k.max?'nad':k.min!=null&&k.hodnota<k.min?'pod':'ok';
 const stavText=k=>{const s=stavK(k);return s==='ok'?(k.mez?'v cíli':'v normě'):`${s} ${k.mez?'cílem':'normou'}`};
 const mez=k=>k.min!=null&&k.max!=null?`${cz(k.min,2)}–${cz(k.max,2)}`:k.min!=null?`aspoň ${cz(k.min,2)}`:k.max!=null?`do ${cz(k.max,2)}`:'neuvedena';
@@ -404,7 +409,7 @@ const mimoNormu=()=>radyKrve().filter(r=>stavK(r.at(-1))!=='ok').sort((a,b)=>a.a
 // odchylka, na kterou se nedá spolehnout: starší než rok, nebo to říká poznámka v datech
 const overit=r=>stavK(r.at(-1))!=='ok'&&(mesicu(r.at(-1).datum)>=12||!!A().krev?.[r[0].parametr]?.overit);
 const minule=r=>r.length>1?`minule ${cz(r.at(-2).hodnota,2)}, `:'';
-function radKrve(r){const k=r.at(-1),m=mesicu(k.datum);return el('div',{class:'rad'},el('div',{},el('b',{},`${k.parametr} ${cz(k.hodnota,2)} ${k.jednotka}`),el('div',{class:'drobne'},`${minule(r)}${k.mez?'cíl':'norma'} ${mez(k)}`),el('div',{class:'drobne'},`${datum(k.datum)}${m>0?`, před ${m<24?`${m} ${m===1?'měsícem':'měsíci'}`:`${Math.round(m/12)} roky`}`:''}`)),el('span',{class:'stav'},stavK(k)!=='ok'&&!overit(r)&&sv('svg',{'aria-hidden':'true',class:'kresba krouzek',viewBox:'0 0 128 42',preserveAspectRatio:'none','stroke-width':2},sv('path',{d:KRESBY.krouzek,'vector-effect':'non-scaling-stroke'})),(overit(r)?'tehdy ':'')+stavText(k)))}
+function radKrve(r){const k=r.at(-1),m=mesicu(k.datum);return el('div',{class:'rad'},el('div',{},el('b',{},`${k.parametr}${nemaByt(k)&&!k.hodnota?':':''} ${kolik(k)}`),el('div',{class:'drobne'},nemaByt(k)?k.hodnota?'správně se nemá najít':'':`${minule(r)}${k.mez?'cíl':'norma'} ${mez(k)}`),el('div',{class:'drobne'},`${datum(k.datum)}${m>0?`, před ${m<24?`${m} ${m===1?'měsícem':'měsíci'}`:`${Math.round(m/12)} roky`}`:''}`)),el('span',{class:'stav'},stavK(k)!=='ok'&&!overit(r)&&sv('svg',{'aria-hidden':'true',class:'kresba krouzek',viewBox:'0 0 128 42',preserveAspectRatio:'none','stroke-width':2},sv('path',{d:KRESBY.krouzek,'vector-effect':'non-scaling-stroke'})),(overit(r)?'tehdy ':'')+stavText(k)))}
 function radPoznamka(r){const p=A().krev?.[r[0].parametr]?.text;return p?el('details',{class:'hodnota'},el('summary',{},radKrve(r)),el('p',{class:'drobne vysvetleni'},p)):radKrve(r)}
 function potizeZa(dny){const z=[['Bolest hlavy','bolest_hlavy',v=>v>0],['Nafouklé břicho','nafouklost',v=>v>=3],['Únava','energie',v=>v<=4],['Horší nálada','nalada',v=>v<=4]];
   return z.map(([n,p,f])=>{const s=dny.map(d=>D(d)[p]).filter(v=>v!=null);return[n,s.filter(f).length,s.length]}).filter(x=>x[2])}
@@ -421,7 +426,7 @@ function strZdravi(){const m=mimoNormu(),ted=m.filter(r=>!overit(r)),znovu=m.fil
     el('div',{class:'dole'},doVlakna('doplnky','obrys vysoky chat',34),btn([ikona('list',34),el('span',{},'Přehled pro lékaře')],()=>jdi('lekar'),'plny vysoky')))}
 function strKrev(){const r=radyKrve(),sk=[...new Set(r.map(x=>x[0].skupina))];
   return el('div',{class:'okraj sloupec'},nadpis('Všechny hodnoty','h1 stredni'),
-    sk.map(s=>el('section',{},el('p',{class:'popis'},el('b',{},s)),r.filter(x=>x[0].skupina===s).map(x=>el('details',{class:'hodnota'},el('summary',{},radKrve(x)),[...x].reverse().map(k=>el('div',{class:'radek drobne'},el('span',{},`${datum(k.datum)}: ${cz(k.hodnota,2)} ${k.jednotka}, ${k.lab}`),btn('Smazat',()=>{if(confirm(`Smazat ${k.parametr} z ${datum(k.datum)}?`)){zmen({typ:'krev-smaz',zaznam:k},0);kresli()}},'odkaz'))))))),formKrev())}
+    sk.map(s=>el('section',{},el('p',{class:'popis'},el('b',{},s)),r.filter(x=>x[0].skupina===s).map(x=>el('details',{class:'hodnota'},el('summary',{},radKrve(x)),[...x].reverse().map(k=>el('div',{class:'radek drobne'},el('span',{},`${datum(k.datum)}: ${kolik(k)}, ${k.lab}`),btn('Smazat',()=>{if(confirm(`Smazat ${k.parametr} z ${datum(k.datum)}?`)){zmen({typ:'krev-smaz',zaznam:k},0);kresli()}},'odkaz'))))))),formKrev())}
 function formKrev(){const F={};const p=(id,popis,a={})=>{F[id]=el('input',{class:'txt',...a});return el('label',{},popis,F[id])};const msg=el('p',{role:'status'});
   const c=id=>{const t=F[id].value.trim().replace(/\s/g,'').replace(',','.');return t===''?null:Number(t)};
   const vypln=()=>{const k=radyKrve().find(x=>x[0].parametr===F.parametr.value.trim())?.at(-1);if(k){F.jednotka.value=k.jednotka;F.min.value=k.min==null?'':cz(k.min,2);F.max.value=k.max==null?'':cz(k.max,2)}};
